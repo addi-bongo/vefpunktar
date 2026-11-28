@@ -42,14 +42,15 @@ const itemPath = (rel) => `${drive()}/root:/${enc(ROOT + "/" + rel)}`;
 
 // Les JSON-skrá; skilar {d, eTag} eða null ef hún er ekki til.
 async function readJson(rel) {
-  const r = await g(itemPath(rel) + "?$select=id,eTag,@microsoft.graph.downloadUrl");
+  const r = await g(itemPath(rel) + "?$select=id,eTag");
   if (r.status === 404) return null;
   if (!r.ok) {
     let c = ""; try { const e = await r.json(); c = (e.error && e.error.code) || ""; } catch (x) {}
     throw new Error("Graph " + r.status + (c ? " " + c : ""));
   }
   const it = await r.json();
-  const c = await fetch(it["@microsoft.graph.downloadUrl"]);
+  const c = await g(`${drive()}/items/${it.id}/content`);
+  if (!c.ok) throw new Error("Graph content " + c.status);
   let d = {};
   try { d = await c.json(); } catch (e) {}
   return { d, eTag: it.eTag };
