@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141414">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Tímar">
+<title>Tímaskráning – Armaþing</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<style>
+:root{--y:#fbba2f;--ink:#16181d;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f5f4;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:#141414;color:#fff;padding-top:env(safe-area-inset-top)}
+.top{max-width:640px;margin:0 auto;padding:14px 18px;display:flex;align-items:center;gap:12px}
+.top img{width:40px;height:40px;border-radius:9px}
+.top b{display:block;font-size:17px;letter-spacing:.04em}
+.top span{display:block;font-size:12px;color:#bbb;letter-spacing:.12em;text-transform:uppercase}
+main{max-width:640px;margin:0 auto;padding:16px 14px 30px}
+h1{font-size:24px;margin:2px 0 4px}
+.muted{color:var(--mut);font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 14px}
+label>span{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+select,textarea{width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:12px;background:#fff}
+textarea{min-height:70px;resize:vertical}
+.big{display:block;width:100%;border:0;border-radius:16px;padding:20px;font:inherit;font-size:20px;font-weight:800;cursor:pointer;margin-top:12px}
+.go{background:var(--ok);color:#fff}
+.stop{background:var(--bad);color:#fff}
+.brk{background:#fff;color:var(--ink);border:2px solid var(--line)}
+.big:disabled{opacity:.55}
+.timer{font-size:48px;font-weight:800;letter-spacing:.02em;font-variant-numeric:tabular-nums;margin:4px 0}
+.chip{display:inline-block;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+.chip.ok{background:#dcfce7;color:var(--ok)}.chip.warn{background:#fef3c7;color:var(--warn)}.chip.no{background:#f3f4f6;color:var(--mut)}.chip.brk{background:#e0e7ff;color:#3730a3}
+.row{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:15px}
+.row:first-of-type{border-top:0}
+.row small{display:block;color:var(--mut);font-size:13px}
+.err{background:#fee2e2;color:var(--bad);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.err:empty{display:none}
+.tot{display:flex;justify-content:space-between;align-items:baseline}
+.tot b{font-size:22px}
+footer{max-width:640px;margin:0 auto;padding:0 18px 30px;color:var(--mut);font-size:12px}
+</style>
+</head>
+<body>
+<header><div class="top"><img src="/icon-192.png" alt=""><div><b>ARMAÞING</b><span>Tímaskráning</span></div></div></header>
+<main id="app"><p class="muted">Hleð…</p></main>
+<footer>Staðsetning símans er aðeins skráð þegar þú byrjar og hættir, til að staðfesta viðveru á verkstað. Hún er ekki skráð þess á milli. · Armaþing ehf</footer>
+<script>
+"use strict";
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=(location.pathname.match(/^\/t\/([A-Za-z0-9]{20,40})/)||[])[1]||(new URLSearchParams(location.search).get('t')||'').replace(/[^A-Za-z0-9]/g,'');
+let S=null,here=null,skew=0,tick=null,busy=false,err='';
+const DS=['sun.','mán.','þri.','mið.','fim.','fös.','lau.'],DL=['sunnudagur','mánudagur','þriðjudagur','miðvikudagur','fimmtudagur','föstudagur','laugardagur'],ML=['janúar','febrúar','mars','apríl','maí','júní','júlí','ágúst','september','október','nóvember','desember'];
+const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+const day=t=>{const d=new Date(t);return `${DS[d.getDay()]} ${d.getDate()}. ${ML[d.getMonth()].slice(0,3)}.`};
+const dayLong=t=>{const d=new Date(t);return `${DL[d.getDay()]} ${d.getDate()}. ${ML[d.getMonth()]}`};
+const dur=ms=>{const m=Math.floor(ms/60000);return `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`};
+const hrs=ms=>(ms/36e5).toFixed(1).replace('.',',')+' klst';
+function km(m){return m<1000?m+' m':(m/1000).toFixed(1).replace('.',',')+' km'}
+function distM(a,b){const R=6371000,r=Math.PI/180,dLat=(b.lat-a.lat)*r,dLng=(b.lng-a.lng)*r;const h=Math.sin(dLat/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dLng/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)))}
+function where(d,radius,had){if(!had)return'<span class="chip no">Engin staðsetning</span>';if(d==null||radius==null)return'<span class="chip no">📍 skráð</span>';return d<=radius?'<span class="chip ok">✓ Á verkstað</span>':`<span class="chip warn">⚠ ${km(d)} frá verkstað</span>`}
+function getLoc(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
+async function api(action,body){
+  const r=await fetch('/api/t/'+token+(action?'/'+action:''),action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}:{cache:'no-store'});
+  let j={};try{j=await r.json()}catch(e){}
+  if(!r.ok){const e=new Error(j.error||'Villa '+r.status);e.status=r.status;throw e}
+  return j;
+}
+async function load(){
+  if(!token)return fail('Tengillinn er ekki réttur. Notaðu tengilinn sem þú fékkst sendan.');
+  try{S=await api();skew=S.now-Date.now()}catch(e){return fail(e.status===404?'Tengillinn fannst ekki. Hafðu samband við verkstjóra.':e.message)}
+  render();
+  if(!S.open&&!here)getLoc().then(l=>{if(l){here=l;if(!S.open)render()}});
+}
+function fail(m){$('#app').innerHTML=`<div class="card"><b>${esc(m)}</b></div>`}
+function sortedProjects(){const L=S.projects.slice();if(here)L.sort((a,b)=>{const da=a.lat!=null?distM(here,a):1e9,db=b.lat!=null?distM(here,b):1e9;return da-db||a.name.localeCompare(b.name,'is')});return L}
+function render(){
+  clearInterval(tick);
+  const o=S.open,first=(S.worker.name||'').split(' ')[0];
+  let h=`<h1>${o?'Í vinnu':'Góðan dag'}${first?', '+esc(first):''}</h1><p class="muted" style="margin:0 0 14px">${dayLong(Date.now()+skew)}</p><div class="err" id="err">${esc(err)}</div>`;
+  if(o){
+    h+=`<div class="card"><div class="muted">${esc(o.pname)}</div><div class="timer" id="tm">${dur(o.workedMs)}</div>
+      <div>Byrjaði kl. ${hm(o.start)} · ${where(o.startDist,o.radius,o.startLoc)} ${o.onBreak?'<span class="chip brk">☕ Í hléi</span>':''}</div>
+      ${o.breaks.length?`<div class="muted" style="margin-top:6px">Hlé: ${o.breaks.map(b=>hm(b.s)+'–'+(b.e?hm(b.e):'…')).join(', ')}</div>`:''}
+      <button class="big brk" data-a="hle">${o.onBreak?'▶ Halda áfram':'☕ Byrja hlé'}</button>
+      <label style="display:block;margin-top:14px"><span>Athugasemd (valfrjálst)</span><textarea id="note" placeholder="t.d. hvað var gert, efni sem vantar…"></textarea></label>
+      <button class="big stop" data-a="ut">■ Hætta</button></div>`;
+  }else{
+    const L=sortedProjects();
+    h+=`<div class="card"><label><span>Verkefni</span><select id="pid"><option value="">Veldu verkefni…</option>${L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${here&&p.lat!=null?` (${km(distM(here,p))})`:''}</option>`).join('')}</select></label>
+      <label style="display:block;margin-top:12px"><span>Athugasemd (valfrjálst)</span><textarea id="note"></textarea></label>
+      <button class="big go" data-a="inn">▶ Byrja vinnu</button>
+      <p class="muted" style="margin:10px 0 0">${here?`📍 Staðsetning fundin (±${Math.round(here.acc||0)} m)`:'Leyfðu staðsetningu þegar síminn spyr, svo hægt sé að staðfesta að þú sért á verkstað.'}</p></div>`;
+  }
+  h+=`<div class="card"><div class="tot"><span>Þessi vika</span><b id="wk">${hrs(S.weekMs)}</b></div></div>`;
+  if(S.recent.length)h+=`<div class="card"><b>Síðustu skráningar</b>${S.recent.map(e=>`<div class="row"><div>${esc(e.pname)}<small>${day(e.start)} · ${hm(e.start)}–${hm(e.end)}${(()=>{const m=Math.round(e.breaks.reduce((s,b)=>s+((b.e||e.end)-b.s),0)/60000);return m?` · hlé ${m} mín`:''})()}</small></div><div style="text-align:right"><b>${hrs(e.workedMs)}</b><small>${e.status==='samthykkt'?'✓ Samþykkt':'Óyfirfarið'}</small></div></div>`).join('')}</div>`;
+  $('#app').innerHTML=h;
+  if(o&&!o.onBreak){const t0=Date.now(),base=o.workedMs,wk=S.weekMs;tick=setInterval(()=>{const d=Date.now()-t0;const tm=$('#tm');if(tm)tm.textContent=dur(base+d);const w=$('#wk');if(w)w.textContent=hrs(wk+d)},15000)}
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-a]');if(!b||busy)return;const a=b.dataset.a;err='';
+  const note=($('#note')||{}).value||'';
+  if(a==='inn'&&!$('#pid').value){err='Veldu verkefni fyrst.';return render()}
+  if(a==='ut'&&!confirmStop())return;
+  busy=true;document.querySelectorAll('.big').forEach(x=>x.disabled=true);b.textContent=a==='hle'?'Augnablik…':'Sæki staðsetningu…';
+  try{
+    const loc=a==='hle'?null:await getLoc();if(loc)here=loc;
+    await api(a,a==='inn'?{pid:$('#pid').value,loc,note}:a==='ut'?{loc,note}:{});
+    if(!loc&&a!=='hle')err='Staðsetning fannst ekki – skráningin var vistuð án hennar.';
+    S=await api();
+  }catch(x){err=x.message;try{S=await api()}catch(y){}}
+  busy=false;render();
+});
+function confirmStop(){const b=document.querySelector('[data-a="ut"]');if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Ýttu aftur til að staðfesta';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='■ Hætta'}},4000);return false}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!busy)load()});
+load();
+</script>
+</body>
+</html>
