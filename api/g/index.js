@@ -159,11 +159,12 @@ module.exports = async function (context, req) {
           const was = !!(p.cust && p.cust.skipta);
           if (sel.has(id)) {
             labels.push(label(p));
-            d.pins[id] = { ...p, cust: { skipta: true, nafn: info.nafn, netfang: info.netfang, at: now, token }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+            d.pins[id] = { ...p, cust: { skipta: true, nafn: info.nafn, netfang: info.netfang, fyrirtaeki: info.fyrirtaeki, athugasemd: info.athugasemd, at: now, token }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
           } else if (was) {
             d.pins[id] = { ...p, cust: { ...p.cust, skipta: false, at: now }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
           }
         }
+        d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, at: now, token, title: share.title || "" }]).slice(-50);
         return d;
       });
       await updateJson(`${DATA}/${SHARE_DIR}/${token}.json`, (d) => {
