@@ -126,7 +126,7 @@ async function projectList(st, A) {
   const j = await r.json();
   const P = (st && st.projects) || {};
   const out = (j.value || [])
-    .filter((i) => i.folder && i.name !== DATA && !AREA_DIRS.includes(i.name) && !(P[i.id] && P[i.id].hidden))
+    .filter((i) => i.folder && i.name !== DATA && !i.name.startsWith("_") && !AREA_DIRS.includes(i.name) && !(P[i.id] && P[i.id].hidden))
     .map((i) => { const p = P[i.id] || {}; return { id: i.id, name: i.name, lat: p.lat ?? null, lng: p.lng ?? null, radius: p.radius || 200 }; })
     .sort((a, b) => a.name.localeCompare(b.name, "is"));
   out.push({ id: "annad", name: "Annað", lat: null, lng: null, radius: 0 });
