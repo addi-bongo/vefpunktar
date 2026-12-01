@@ -146,7 +146,7 @@ function pubEntry(e, now) {
 }
 
 // ---------------- Verkaðgangur: teikningar, punktar, skjöl, tímalína ----------------
-const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd", "upp"];
+const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd", "upp", "nymal"];
 // Fagmöppur: efsta mappa í verki ákvarðar fag skráar (t.d. Verk/Lagnir/L-101.pdf)
 const FAGS = ["Arkitekt", "Burðarþol", "Lagnir", "Rafmagn", "Loftræsing", "Landslag"];
 const lcs = (x) => String(x || "").trim().toLowerCase();
@@ -158,6 +158,15 @@ function fagOk(a, top) {
   const t = lcs(top); if (!t || !FAG_LC.has(t)) return true;
   return L.map(lcs).includes(t);
 }
+// Mál = fyrirspurnir (rfi) og ágallar (agalli) sem eru punktar á teikningum.
+// Ágalla sér: sá sem hann er úthlutaður á, þeir sem hafa fag hans, og þeir sem hafa engin fög (verkstjórar, eigin starfsmenn).
+function malVisible(p, a, w) {
+  if (!p || p.kind !== "agalli") return true;
+  if (p.wid && p.wid === w.id) return true;
+  const L = fagList(a); if (!L.length) return true;
+  return !!p.fag && L.map(lcs).includes(lcs(p.fag));
+}
+const isLead = (w) => w.kind === "verkstjori";
 const REV = (i) => (i < 26 ? String.fromCharCode(65 + i) : "R" + (i + 1));
 const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir"];
 const PHOTO_DIR = "Myndir punkta";
@@ -293,13 +302,18 @@ async function verk(context, req, action, q, A, st, w, now) {
     return f;
   };
   if (action === "verk" && req.method === "GET") {
-    const all = []; await listTree(pid, 0, all, "");
+    const all = [], mal = []; await listTree(pid, 0, all, "");
     const files = all.filter((x) => fagOk(a, x.folder.split(" / ")[0]));
     const drawings = [];
     for (const f of files.filter((x) => isDraw(x.name))) {
       let pins = 0, open = 0, rev = null;
       try {
-        const sc = await readJson(`${DATA}/${f.id}.json`); for (const [, p] of livePins(sc && sc.d)) { pins++; if (p.status !== "lokid") open++; }
+        const sc = await readJson(`${DATA}/${f.id}.json`);
+        for (const [pidk, p] of livePins(sc && sc.d)) {
+          if (!malVisible(p, a, w)) continue;
+          pins++; if (p.status !== "lokid") open++;
+          if (p.kind === "rfi" || p.kind === "agalli") mal.push({ fid: f.id, fname: f.name, pin: pidk, n: p.n, page: p.page || 1, kind: p.kind, title: p.title || "", status: p.status || "opid", due: p.due || "", fag: p.fag || "", mine: p.wid === w.id || p.byWid === w.id, wname: p.wname || "", at: p.createdAt || 0, upd: p.updatedAt || 0 });
+        }
         const lg = sc && sc.d && sc.d.rev && Array.isArray(sc.d.rev.log) ? sc.d.rev.log : [];
         if (lg.length) { const l = lg[lg.length - 1]; rev = { v: l.v, at: l.at, by: l.by || "", note: l.note || "", n: lg.length }; }
       } catch (e) {}
@@ -308,6 +322,9 @@ async function verk(context, req, action, q, A, st, w, now) {
     }
     const fl = fagList(a);
     const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl, up: !!a.up, fag: fl }, upFolders: a.up ? (fl.length ? fl : FAGS) : [], drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
+    res.mal = mal.sort((x, y) => (x.status === "lokid") - (y.status === "lokid") || (y.upd - x.upd));
+    res.me = { id: w.id, kind: w.kind || "", lead: isLead(w) };
+    if (isLead(w)) res.team = Object.entries(st.workers || {}).filter(([id, x]) => x && !x.deleted && x.active !== false && accOf(x)[pid]).map(([id, x]) => ({ id, name: x.name, company: x.company || "", kind: x.kind || "", fag: fagList(accOf(x)[pid]) }));
     if (a.docs) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
     let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
     const sg = tl && tl.d && tl.d.stages && tl.d.stages[pid];
@@ -328,11 +345,11 @@ async function verk(context, req, action, q, A, st, w, now) {
     const sc = await readJson(`${DATA}/${f.id}.json`);
     const d = (sc && sc.d) || {};
     const notes = {};
-    for (const [, n] of Object.entries(d.notes || {})) if (n && !n.deleted && n.pinId) (notes[n.pinId] = notes[n.pinId] || []).push({ text: n.text || "", by: n.by || "", at: n.createdAt || 0 });
-    const pins = livePins(d).map(([id, p]) => ({ id, n: p.n, x: p.x, y: p.y, page: p.page || 1, title: p.title || "", desc: p.desc || "", status: p.status || "opid", due: p.due || "",
+    for (const [, n] of Object.entries(d.notes || {})) if (n && !n.deleted && n.pinId) (notes[n.pinId] = notes[n.pinId] || []).push({ text: n.text || "", by: n.by || "", at: n.createdAt || 0, ans: !!n.ans });
+    const pins = livePins(d).filter(([, p]) => malVisible(p, a, w)).map(([id, p]) => ({ id, n: p.n, kind: p.kind || "", fag: p.fag || "", wid: p.wid || "", wname: p.wname || "", by: p.createdBy || "", at: p.createdAt || 0, mine: p.wid === w.id || p.byWid === w.id, x: p.x, y: p.y, page: p.page || 1, title: p.title || "", desc: p.desc || "", status: p.status || "opid", due: p.due || "",
       wKind: p.wKind || "", wSash: p.wSash || "", malB: p.malB || "", malH: p.malH || "", wOrdB: p.wOrdB || "", wOrdH: p.wOrdH || "", wGroup: p.wGroup || "",
       photos: (p.photos || []).map((x) => ({ id: x.id, name: x.name || "" })), notes: (notes[id] || []).sort((x, y) => x.at - y.at) })).sort((x, y) => x.n - y.n);
-    context.res = json(200, { id: f.id, name: f.name, mime: f.file.mimeType || "", pdf: /\.pdf$/i.test(f.name), pins, edit: !!a.edit }); return;
+    context.res = json(200, { id: f.id, name: f.name, mime: f.file.mimeType || "", pdf: /\.pdf$/i.test(f.name), pins, edit: !!a.edit, top: f.top || "", me: { id: w.id, kind: w.kind || "", lead: isLead(w) } }); return;
   }
   if (action === "skra" && req.method === "GET") {
     const f = await getFile(String(q.id || ""));
@@ -346,6 +363,27 @@ async function verk(context, req, action, q, A, st, w, now) {
   }
   if (req.method !== "POST") throw new UErr(405, "Óleyfileg aðgerð");
   if (action === "upp") { await upload(context, b, a, pid, who, now, getFile); return; }
+  if (action === "nymal") {
+    if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
+    const kind = b.kind === "agalli" ? "agalli" : "rfi";
+    if (kind === "agalli" && !isLead(w)) throw new UErr(403, "Aðeins verkstjóri skráir ágalla");
+    const f = await getFile(String(b.fid || ""));
+    const x = +b.x, y = +b.y, page = Math.max(1, Math.min(999, +b.page || 1));
+    if (!(x >= 0 && x <= 1 && y >= 0 && y <= 1)) throw new UErr(400, "Staðsetning vantar");
+    const title = clean(b.title, 140); if (!title) throw new UErr(400, kind === "rfi" ? "Skrifaðu spurninguna" : "Lýstu ágallanum");
+    const fag = clean(b.fag, 60), due = /^\d{4}-\d{2}-\d{2}$/.test(b.due || "") ? b.due : "";
+    let wid2 = "", wname = "";
+    if (kind === "agalli" && b.wid) { const t = st.workers && st.workers[String(b.wid)]; if (t && accOf(t)[pid]) { wid2 = String(b.wid); wname = t.name + (t.company ? " (" + t.company + ")" : ""); } }
+    const id = uid(); let n = 1;
+    await updateJson(`${DATA}/${f.id}.json`, (d) => {
+      d.pins = d.pins || {};
+      n = 1 + Math.max(0, ...Object.values(d.pins).filter((p) => p && !p.deleted && (p.page || 1) === page).map((p) => +p.n || 0));
+      d.pins[id] = { n, x, y, page, title, desc: clean(b.desc, 2000), status: "opid", due, kind, fag, wid: wid2, wname, byWid: w.id, photos: [], createdAt: now, createdBy: who, updatedAt: now, updatedBy: who };
+      if (!d.path) { const pth = ((f.parentReference && f.parentReference.path) || "").replace(/^.*?root:/, ""); d.path = decodeURIComponent(pth) + "/" + f.name; d.name = f.name; d.fileId = f.id; }
+      return d;
+    }, () => ({ v: 1, fileId: f.id, name: f.name, pins: {}, notes: {} }));
+    context.res = json(200, { ok: true, pin: id, n }); return;
+  }
   if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
   const fid = String(b.fid || ""), pin = String(b.pin || "");
   const f = await getFile(fid);
@@ -356,9 +394,16 @@ async function verk(context, req, action, q, A, st, w, now) {
     let out = null;
     await updateJson(`${DATA}/${f.id}.json`, (d) => {
       const p = d.pins && d.pins[pin];
-      if (!p || p.deleted) throw new UErr(404, "Punkturinn fannst ekki");
+      if (!p || p.deleted || !malVisible(p, a, w)) throw new UErr(404, "Punkturinn fannst ekki");
+      if (status === "lokid" && p.kind === "agalli" && !isLead(w)) throw new UErr(403, "Verkstjóri samþykkir lagfæringu – merktu „Lagað“");
+      if (status === "lokid" && p.kind === "rfi" && !(isLead(w) || w.kind === "honnudur" || p.byWid === w.id)) throw new UErr(403, "Aðeins sá sem spurði eða hönnuður getur lokað fyrirspurn");
       if (status && status !== p.status) { p.status = status; p.updatedAt = now; p.updatedBy = who; }
-      if (note) { d.notes = d.notes || {}; d.notes[uid()] = { pinId: pin, text: note, by: who, createdAt: now, updatedAt: now }; if (!status) { p.updatedAt = now; } }
+      if (note) {
+        const ans = p.kind === "rfi" && w.kind === "honnudur";
+        d.notes = d.notes || {}; d.notes[uid()] = { pinId: pin, text: note, by: who, createdAt: now, updatedAt: now, ans, byWid: w.id };
+        if (ans && p.status === "opid" && !status) { p.status = "vinnsla"; p.updatedBy = who; }
+        p.updatedAt = now;
+      }
       out = { status: p.status };
       return d;
     }, () => { throw new UErr(404, "Teikningin fannst ekki"); });
@@ -414,7 +459,7 @@ module.exports = async function (context, req) {
 
     const now = Date.now();
     const q = req.query || {};
-    if (VERK_ACTIONS.includes(action)) { await verk(context, req, action, q, A, st, w, now); return; }
+    if (VERK_ACTIONS.includes(action)) { await verk(context, req, action, q, A, st, { ...w, id: wid }, now); return; }
     const cm = monthKey(now), pm = prevMonth(now);
     const findOpen = async () => {
       for (const m of [cm, pm]) {
