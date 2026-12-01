@@ -69,6 +69,12 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 30px;color:var(--mut);font-s
 .note{background:#f5f5f4;border-radius:10px;padding:8px 10px;margin:6px 0;font-size:14px;white-space:pre-wrap}.note small{display:block;color:var(--mut);font-size:12px}
 .btn2{border:0;border-radius:12px;padding:12px 14px;font:inherit;font-weight:700;background:var(--y);color:#fff;cursor:pointer}
 .btn2.gh{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
+.rv{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;background:#e8eef8;color:#1A4FA0;margin-left:4px;vertical-align:1px}
+.nw{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:800;background:#15803d;color:#fff;margin-left:4px;vertical-align:1px}
+.newc{border-color:#86efac;background:#f0fdf4}
+.fh{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);margin:14px 0 2px}
+.upl select{margin:8px 0}.upl textarea{min-height:52px;margin-bottom:8px}
+.ust{font-size:14px;margin-top:8px}.ust div{padding:3px 0}
 </style>
 </head>
 <body>
@@ -94,6 +100,14 @@ function where(d,radius,had){if(!had)return'<span class="chip no">Engin staðset
 function getLoc(){return new Promise(res=>{if(!navigator.geolocation)return res(null);navigator.geolocation.getCurrentPosition(p=>res({lat:p.coords.latitude,lng:p.coords.longitude,acc:p.coords.accuracy}),()=>res(null),{enableHighAccuracy:true,timeout:15000,maximumAge:30000})})}
 async function apiGet(action,params){const r=await fetch('/api/t/'+token+'/'+action+'?'+new URLSearchParams(params),{cache:'no-store'});let j={};try{j=await r.json()}catch(e){}if(!r.ok){const e=new Error(j.error||'Villa '+r.status);e.status=r.status;throw e}return j}
 const fileUrl=(pid,id,o='')=>`/api/t/${token}/skra?pid=${encodeURIComponent(pid)}&id=${encodeURIComponent(id)}${o}`;
+/* hvað notandinn hefur séð – til að merkja nýjar útgáfur */
+const SEEN_K='vp_seen_'+token;
+const seenAll=()=>{try{return JSON.parse(localStorage.getItem(SEEN_K)||'{}')}catch(e){return{}}};
+const seenSet=(k,v)=>{const s=seenAll();s[k]=v;try{localStorage.setItem(SEEN_K,JSON.stringify(s))}catch(e){}};
+const dTime=d=>Math.max(d.rev&&d.rev.at||0,Date.parse(d.mod)||0);
+const isNew=(pid,d)=>{const s=seenAll();return dTime(d)>Math.max(s[d.id]||0,s['p:'+pid]||0)+1000};
+const verOf=id=>{const d=V.P&&V.P.drawings.find(x=>x.id===id);return d?'&v='+dTime(d):''};
+const readData=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(new Error('Gat ekki lesið skrána'));r.readAsDataURL(f)});
 let V={tab:localStorage.getItem('vp_ttab')||'',proj:null,P:null,sheet:null,D:null,pg:1,zoom:1,pin:null};
 async function api(action,body){
   const r=await fetch('/api/t/'+token+(action?'/'+action:''),action?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body||{})}:{cache:'no-store'});
@@ -144,6 +158,7 @@ const TLN={gluggar:'🪟 Gluggaafhending',upphaf:'🚧 Verk hefst',lok:'🏁 Ver
 const STC={opid:['Opið','#dc2626'],vinnsla:['Í vinnslu','#d97706'],lokid:['Lokið','#16a34a']};
 const WKN={gluggi:'Gluggi',gler:'Gler',hurd:'Hurð'},WSN={fast:'Fast',opn:'Opnanlegt'};
 const dDate=s=>{if(!s)return'';const d=new Date(s+'T12:00:00');return`${DS[d.getDay()]} ${d.getDate()}. ${ML[d.getMonth()].slice(0,3)}.`};
+const dAgo=t=>{if(!t)return'';const m=Math.round((Date.now()-t)/6e4);if(m<60)return m<2?'rétt í þessu':'fyrir '+m+' mín.';const h=Math.round(m/60);if(h<24)return'fyrir '+h+' klst.';const d=Math.round(h/24);return d<14?'fyrir '+d+' d.':new Date(t).toLocaleDateString('is-IS')};
 const sizeTxt=n=>n>1048576?(n/1048576).toFixed(1).replace('.',',')+' MB':Math.max(1,Math.round(n/1024))+' kB';
 function renderVerk(){
   const acc=S.access||[],first=(S.worker.name||'').split(' ')[0];
@@ -151,20 +166,26 @@ function renderVerk(){
   let h=tabsHTML();
   if(V.proj&&V.P){const P=V.P,pr=P.project;
     h+=`<button class="back" data-v="list">‹ Öll verkin mín</button><h1>${esc(pr.name)}</h1><p class="muted" style="margin:0 0 14px">${P.stage?`<span class="st" style="background:#1A4FA0">${esc(P.stage)}</span> `:''}${P.perm.edit?'Þú getur merkt punkta og bætt við myndum':'Skoðunaraðgangur'}</p><div class="err">${esc(err)}</div>`;
-    h+=`<div class="card"><b>Teikningar</b>${P.drawings.length?P.drawings.map(d=>`<div class="prow" data-sheet="${esc(d.id)}"><div class="ic">📐</div><div class="g"><b>${esc(d.name.replace(/\.[^.]+$/,''))}</b><small>${d.folder?esc(d.folder)+' · ':''}${d.pins?`${d.pins} punktar · ${d.open} opnir`:'engir punktar'}</small></div><span class="muted">›</span></div>`).join(''):'<p class="muted">Engar teikningar.</p>'}</div>`;
+    const nws=P.drawings.filter(d=>isNew(pr.id,d));
+    const drow=d=>`<div class="prow" data-sheet="${esc(d.id)}"><div class="ic">📐</div><div class="g"><b>${esc(d.name.replace(/\.[^.]+$/,''))}${d.rev?`<span class="rv">Útg. ${esc(d.rev.v)}</span>`:''}${isNew(pr.id,d)?'<span class="nw">NÝTT</span>':''}</b><small>${d.folder&&!d.fag?esc(d.folder)+' · ':d.folder.includes(' / ')?esc(d.folder.split(' / ').slice(1).join(' / '))+' · ':''}${d.pins?`${d.pins} punktar · ${d.open} opnir`:'engir punktar'}${d.rev&&d.rev.n>1?' · uppfært '+esc(dAgo(d.rev.at)):''}</small></div><span class="muted">›</span></div>`;
+    if(nws.length)h+=`<div class="card newc"><b>🆕 Nýtt síðan þú leist síðast inn</b>${nws.map(d=>`<div class="prow" data-sheet="${esc(d.id)}"><div class="g"><b>${esc(d.name.replace(/\.[^.]+$/,''))}${d.rev?`<span class="rv">Útg. ${esc(d.rev.v)}</span>`:''}</b><small>${[d.fag,d.rev&&d.rev.note,d.rev&&d.rev.by,dAgo(dTime(d))].filter(Boolean).map(esc).join(' · ')}</small></div><span class="muted">›</span></div>`).join('')}<button class="btn2 gh" data-v="seenall" style="margin-top:8px;width:100%">✓ Merkja allt séð</button></div>`;
+    if(P.perm.up)h+=`<div class="card upl"><b>Hlaða upp teikningum</b><p class="muted" style="margin:4px 0 0">Sama skráarheiti í sömu möppu verður ný útgáfa. Eldri útgáfur geymast.</p><select id="upf">${P.upFolders.map(f=>`<option>${esc(f)}</option>`).join('')}</select><textarea id="upn" placeholder="Hvað breyttist? (valfrjálst, t.d. „Gluggi G4 færður“)"></textarea><label class="btn2" style="display:block;text-align:center">📎 Velja skrár<input type="file" id="upin" multiple accept=".pdf,image/*,.dwg,.dxf,.ifc,.docx,.xlsx" hidden></label><div class="ust" id="upst"></div></div>`;
+    {const groups=new Map();for(const d of P.drawings){const k=d.fag||'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
+     const keys=[...groups.keys()].sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'is'));const multi=keys.length>1||keys[0]!=='';
+     h+=`<div class="card"><b>Teikningar</b>${P.drawings.length?keys.map(k=>(multi?`<div class="fh">${esc(k||'Almennt')}</div>`:'')+groups.get(k).map(drow).join('')).join(''):'<p class="muted">Engar teikningar.</p>'}</div>`}
     if(P.timeline)h+=`<div class="card"><b>Tímalína</b>${P.timeline.length?P.timeline.map(x=>`<div class="row"><div>${esc(TLN[x.type]||'📌')}${x.label?' – '+esc(x.label):''}<small>${[x.qty,x.note].filter(Boolean).map(esc).join(' · ')}</small></div><div style="text-align:right;white-space:nowrap"><b>${dDate(x.date)}</b>${x.done?'<small>✓ lokið</small>':''}</div></div>`).join(''):'<p class="muted">Engar dagsetningar skráðar.</p>'}</div>`;
     if(P.dagbok&&P.dagbok.length)h+=`<div class="card"><b>Dagbók</b>${P.dagbok.map(x=>`<div class="row" style="display:block"><b>${dDate(x.date)}</b>${x.weather&&x.weather.t!=null?` <span class="muted">· ${Math.round(x.weather.t)}°</span>`:''}<div style="white-space:pre-wrap;margin-top:4px">${esc(x.text)}</div>${x.photos.length?`<div class="phs">${x.photos.map(p=>`<img loading="lazy" src="${fileUrl(pr.id,p.id,'&thumb=1')}" data-full="${fileUrl(pr.id,p.id)}" alt="">`).join('')}</div>`:''}<small>${esc(x.by)}</small></div>`).join('')}</div>`;
     if(P.docs)h+=`<div class="card"><b>Önnur skjöl</b>${P.docs.length?P.docs.map(d=>`<a class="prow" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="${fileUrl(pr.id,d.id)}"><div class="ic">📄</div><div class="g"><b>${esc(d.name)}</b><small>${d.folder?esc(d.folder)+' · ':''}${sizeTxt(d.size)}</small></div><span class="muted">↗</span></a>`).join(''):'<p class="muted">Engin önnur skjöl.</p>'}</div>`;
   }else{
-    h+=`<h1>Verkin mín</h1><p class="muted" style="margin:0 0 14px">${first?'Hæ '+esc(first)+' – ':''}hér eru verkin sem þú hefur aðgang að.</p><div class="err">${esc(err)}</div><div class="card">${acc.map(p=>`<div class="prow" data-proj="${esc(p.id)}"><div class="ic">🏗️</div><div class="g"><b>${esc(p.name)}</b><small>${[p.stage,p.edit?'má merkja punkta':'skoðun',p.docs&&'skjöl',p.tl&&'tímalína'].filter(Boolean).map(esc).join(' · ')}</small></div><span class="muted">›</span></div>`).join('')}</div>`;
+    h+=`<h1>Verkin mín</h1><p class="muted" style="margin:0 0 14px">${first?'Hæ '+esc(first)+' – ':''}hér eru verkin sem þú hefur aðgang að.</p><div class="err">${esc(err)}</div><div class="card">${acc.map(p=>`<div class="prow" data-proj="${esc(p.id)}"><div class="ic">🏗️</div><div class="g"><b>${esc(p.name)}</b><small>${[p.stage,p.edit?'má merkja punkta':'skoðun',p.up&&'hleður upp teikningum',p.fag&&p.fag.length&&p.fag.join(', '),p.docs&&'skjöl',p.tl&&'tímalína'].filter(Boolean).map(esc).join(' · ')}</small></div><span class="muted">›</span></div>`).join('')}</div>`;
   }
   $('#app').innerHTML=h;
 }
-async function openProj(pid){V.proj=pid;V.P=null;$('#app').innerHTML=tabsHTML()+'<p class="muted">Sæki verkið…</p>';try{V.P=await apiGet('verk',{pid});err=''}catch(x){err=x.message;V.proj=null}renderVerk();scrollTo(0,0)}
+async function openProj(pid){if(!(('p:'+pid) in seenAll()))seenSet('p:'+pid,Date.now());V.proj=pid;V.P=null;$('#app').innerHTML=tabsHTML()+'<p class="muted">Sæki verkið…</p>';try{V.P=await apiGet('verk',{pid});err=''}catch(x){err=x.message;V.proj=null}renderVerk();scrollTo(0,0)}
 let pdfP=null;
 function loadPdf(){if(window.pdfjsLib)return Promise.resolve(pdfjsLib);if(pdfP)return pdfP;const B='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';pdfP=new Promise((res,rej)=>{const s=document.createElement('script');s.src=B+'pdf.min.js';s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc=B+'pdf.worker.min.js';res(pdfjsLib)};s.onerror=()=>{pdfP=null;rej(new Error('Gat ekki hlaðið PDF-lesara'))};document.head.appendChild(s)});return pdfP}
 async function openSheet(id){
-  V.sheet=id;V.D=null;V.pg=1;V.zoom=1;V.pin=null;
+  V.sheet=id;V.D=null;V.pg=1;V.zoom=1;V.pin=null;seenSet(id,Date.now());
   let sv=$('#sv');if(!sv){sv=document.createElement('div');sv.id='sv';document.body.appendChild(sv)}
   sv.innerHTML='<div class="bar"><button data-v="close">‹</button><b>Sæki…</b></div><div id="svs"><div id="svi" style="width:92%"></div></div>';document.body.style.overflow='hidden';
   try{V.D=await apiGet('teikning',{pid:V.proj,id})}catch(x){sv.querySelector('b').textContent=x.message;return}
@@ -172,10 +193,10 @@ async function openSheet(id){
 }
 async function drawSheet(){
   const D=V.D,sv=$('#sv');if(!D||!sv)return;const pages=D.pdf?(V.pdfDoc?V.pdfDoc.numPages:1):1;
-  sv.querySelector('.bar').innerHTML=`<button data-v="close">‹</button><b>${esc(D.name.replace(/\.[^.]+$/,''))}</b>${D.pdf&&V.pdfDoc&&V.pdfDoc.numPages>1?`<select id="pgsel">${Array.from({length:V.pdfDoc.numPages},(_,i)=>`<option value="${i+1}"${V.pg===i+1?' selected':''}>Bls. ${i+1}</option>`).join('')}</select>`:''}<button data-v="zo">−</button><button data-v="zi">+</button>`;
+  sv.querySelector('.bar').innerHTML=`<button data-v="close">‹</button><b>${esc(D.name.replace(/\.[^.]+$/,''))}${(()=>{const d=V.P&&V.P.drawings.find(x=>x.id===D.id);return d&&d.rev?' · útg. '+esc(d.rev.v):''})()}</b>${V.P&&V.P.perm.up?'<button data-v="nyutg" title="Ný útgáfa">⬆</button>':''}${D.pdf&&V.pdfDoc&&V.pdfDoc.numPages>1?`<select id="pgsel">${Array.from({length:V.pdfDoc.numPages},(_,i)=>`<option value="${i+1}"${V.pg===i+1?' selected':''}>Bls. ${i+1}</option>`).join('')}</select>`:''}<button data-v="zo">−</button><button data-v="zi">+</button>`;
   const box=$('#svi');box.style.width=(92*V.zoom)+'%';box.innerHTML='';
-  if(D.pdf){try{const lib=await loadPdf();if(!V.pdfDoc||V.pdfId!==D.id){V.pdfDoc=await lib.getDocument(fileUrl(V.proj,D.id)).promise;V.pdfId=D.id;return drawSheet()}const pg=await V.pdfDoc.getPage(V.pg);const w=Math.min(2600,Math.max(1200,innerWidth*1.6*V.zoom));const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(x){box.innerHTML=`<p style="padding:20px">${esc(x.message)}</p>`;return}}
-  else{const im=new Image();im.src=fileUrl(V.proj,D.id);im.alt='';box.appendChild(im);await new Promise(r=>{im.onload=im.onerror=r})}
+  if(D.pdf){try{const lib=await loadPdf();if(!V.pdfDoc||V.pdfId!==D.id){V.pdfDoc=await lib.getDocument(fileUrl(V.proj,D.id,verOf(D.id))).promise;V.pdfId=D.id;return drawSheet()}const pg=await V.pdfDoc.getPage(V.pg);const w=Math.min(2600,Math.max(1200,innerWidth*1.6*V.zoom));const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(x){box.innerHTML=`<p style="padding:20px">${esc(x.message)}</p>`;return}}
+  else{const im=new Image();im.src=fileUrl(V.proj,D.id,verOf(D.id));im.alt='';box.appendChild(im);await new Promise(r=>{im.onload=im.onerror=r})}
   for(const p of D.pins.filter(p=>(p.page||1)===V.pg)){const el=document.createElement('div');el.className='pm';el.dataset.pin=p.id;el.style.left=(p.x*100)+'%';el.style.top=(p.y*100)+'%';el.style.background=(STC[p.status]||STC.opid)[1];el.innerHTML=`<span>${p.n}</span>`;box.appendChild(el)}
   if(V.pin)showPin(V.pin);
 }
@@ -197,6 +218,13 @@ function showPin(id){
 async function pinPost(body){err='';try{await api('punktur',{pid:V.proj,fid:V.D.id,pin:V.pin,...body});V.D=await apiGet('teikning',{pid:V.proj,id:V.D.id});await drawSheet()}catch(x){err=x.message;showPin(V.pin)}}
 function shrink(file){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>{const k=Math.min(1,1600/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(im.src);res(c.toDataURL('image/jpeg',.85))};im.onerror=()=>rej(new Error('Gat ekki lesið myndina'));im.src=URL.createObjectURL(file)})}
 document.addEventListener('change',async e=>{
+  if(e.target.id==='upin'&&e.target.files.length){const fs=[...e.target.files],st=$('#upst'),fag=($('#upf')||{}).value||'',note=(($('#upn')||{}).value||'').trim();e.target.disabled=true;
+    st.innerHTML=fs.map((f,i)=>`<div id="us${i}">⏳ ${esc(f.name)}</div>`).join('');let ok=0;
+    for(let i=0;i<fs.length;i++){const f=fs[i],row=$('#us'+i);try{if(f.size>40*1048576)throw new Error('of stór (hámark 40 MB)');const r=await api('upp',{pid:V.proj,fag,name:f.name,note,data:await readData(f)});ok++;row.textContent=`✓ ${r.name} – ${r.ny?'ný teikning':'útgáfa '+r.rev}`}catch(x){row.textContent=`✗ ${f.name}: ${x.message}`;row.style.color='var(--bad)'}}
+    if(ok){const keep=st.innerHTML;V.P=await apiGet('verk',{pid:V.proj}).catch(()=>V.P);renderVerk();const s2=$('#upst');if(s2)s2.innerHTML=keep}else e.target.disabled=false;return}
+  if(e.target.id==='nyin'&&e.target.files[0]){const f=e.target.files[0],note=(($('#nyn')||{}).value||'').trim(),st=$('#nyst');st.textContent='⏳ Hleð upp…';e.target.disabled=true;
+    try{if(f.size>40*1048576)throw new Error('Skráin er of stór (hámark 40 MB)');const r=await api('upp',{pid:V.proj,replace:V.D.id,note,data:await readData(f)});V.P=await apiGet('verk',{pid:V.proj}).catch(()=>V.P);seenSet(V.D.id,Date.now()+5000);V.pdfDoc=null;const ps=$('#ps');if(ps)ps.remove();V.D=await apiGet('teikning',{pid:V.proj,id:V.D.id});await drawSheet();const b=document.createElement('div');b.className='err';b.style.cssText='position:fixed;left:12px;right:12px;bottom:16px;z-index:40;background:#dcfce7;color:#15803d';b.textContent='✓ Útgáfa '+r.rev+' komin inn';document.body.appendChild(b);setTimeout(()=>b.remove(),3500)}
+    catch(x){st.textContent='✗ '+x.message;e.target.disabled=false}return}
   if(e.target.id==='pgsel'){V.pg=+e.target.value;V.pin=null;const ps=$('#ps');if(ps)ps.remove();return drawSheet()}
   if(e.target.id==='phin'&&e.target.files[0]){const lab=e.target.parentElement;lab.firstChild.textContent='Hleð upp mynd…';try{const data=await shrink(e.target.files[0]);await api('mynd',{pid:V.proj,fid:V.D.id,pin:V.pin,data});V.D=await apiGet('teikning',{pid:V.proj,id:V.D.id});err='';await drawSheet()}catch(x){err=x.message;showPin(V.pin)}}
 });
@@ -206,6 +234,9 @@ document.addEventListener('click',async e=>{
   if(el=t.closest('[data-proj]'))return openProj(el.dataset.proj);
   if(el=t.closest('[data-v]')){const v=el.dataset.v;
     if(v==='list'){V.proj=null;V.P=null;err='';return renderVerk()}
+    if(v==='seenall'){for(const d of V.P.drawings)seenSet(d.id,Date.now());return renderVerk()}
+    if(v==='nyutg'){V.pin=null;let ps=$('#ps');if(!ps){ps=document.createElement('div');ps.id='ps';document.body.appendChild(ps)}
+      const d=V.P.drawings.find(x=>x.id===V.D.id)||{};ps.innerHTML=`<h3>Ný útgáfa</h3><p class="muted" style="margin:0 0 10px">${esc(V.D.name)}${d.rev?' · núna útg. '+esc(d.rev.v):''}. Punktar haldast; verkstjóri fer yfir staðsetningu þeirra.</p><textarea id="nyn" placeholder="Hvað breyttist? T.d. „Gluggi G4 færður, hurð H2 breikkuð“"></textarea><div style="display:flex;gap:8px;margin-top:10px"><button class="btn2 gh" data-v="pclose" style="flex:1">Hætta við</button><label class="btn2" style="flex:2;text-align:center">📎 Velja skrá<input type="file" id="nyin" accept=".pdf,image/*" hidden></label></div><div class="ust" id="nyst"></div>`;return}
     if(v==='close')return closeSheet();
     if(v==='zi'||v==='zo'){V.zoom=Math.max(1,Math.min(4,V.zoom*(v==='zi'?1.5:1/1.5)));return drawSheet()}
     if(v==='pclose'){V.pin=null;const ps=$('#ps');if(ps)ps.remove();return}
