@@ -34,6 +34,16 @@ h1{font-size:clamp(22px,5vw,32px);line-height:1.15;margin:4px 0 6px}
 .mk:focus-visible{outline:3px solid #1d4ed8;outline-offset:3px}
 .zb{position:absolute;right:10px;bottom:10px;display:flex;flex-direction:column;gap:6px}
 .zb button{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:20px;cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.shs{display:flex;gap:8px;overflow-x:auto;padding:10px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.shs::-webkit-scrollbar{display:none}
+.shs button{flex:none;border:1px solid var(--line);background:#f3f4f6;border-radius:999px;padding:7px 13px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:#333;white-space:nowrap}
+.shs button[aria-current=true]{background:var(--y);border-color:var(--y);color:#fff}
+.shs b[hidden]{display:none}
+.shs b{display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:999px;background:#15803d;color:#fff;font-size:12px}
+.nav{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 12px;border-top:1px solid var(--line)}
+.nav button{background:#f3f4f6;border:1px solid var(--line);border-radius:10px;padding:9px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.nav button:disabled{opacity:.35}
+.grp{margin:0 0 10px}.grp>div:first-child{font-size:13px;color:var(--mut);margin:0 0 5px}
 .hint{font-size:13px;color:var(--mut);padding:8px 16px;border-top:1px solid var(--line)}
 .sel{padding:14px 16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -66,7 +76,8 @@ footer{max-width:1100px;margin:0 auto;padding:4px 20px 30px;color:var(--mut);fon
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const token = (location.pathname.match(/^\/g\/([A-Za-z0-9]{20,40})/) || [])[1] || (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g,'');
-let S, sel = new Set(), vz = {s:1,x:0,y:0}, fitS = 1;
+let S, sel = new Set(), vz = {s:1,x:0,y:0}, fitS = 1, cur = 0, rsz = null;
+const SHT = () => S.sheets[cur];
 
 async function load(){
   if(!token){ $('#app').innerHTML = '<p>Tengillinn er ekki réttur. Notaðu tengilinn sem þú fékkst sendan.</p>'; return; }
@@ -75,25 +86,27 @@ async function load(){
   if(r.status === 410) return fail('Þessum tengli hefur verið lokað. Hafðu samband við Armaþing ef þú þarft að breyta vali.');
   if(!r.ok) return fail('Tengillinn fannst ekki. Athugaðu að hann hafi afritast rétt.');
   S = await r.json();
-  S.pins.forEach(p => { if(p.merkt) sel.add(p.id); });
+  if(!Array.isArray(S.sheets) || !S.sheets.length) S.sheets = [{name:'', w:S.w, h:S.h, img:S.img, pins:S.pins || []}];
+  sel = new Set(); cur = Math.min(cur, S.sheets.length - 1);
+  S.sheets.forEach(sh => sh.pins.forEach(p => { if(p.merkt) sel.add(p.id); }));
   document.title = (S.title || 'Merkja glugga') + ' – Armaþing';
   render();
 }
 function fail(m){ $('#app').innerHTML = `<section class="card done" role="alert"><h2>${esc(m)}</h2></section>`; }
 
+const multi = () => S.sheets.length > 1;
+const total = () => S.sheets.reduce((a, sh) => a + sh.pins.length, 0);
+const shName = (sh, k) => sh.name || ('Teikning ' + (k + 1));
 function render(){
   const pre = sel.size ? '<p class="muted" style="margin:0 0 12px">Áður merktir gluggar eru forvaldir. Þú getur breytt valinu og sent aftur.</p>' : '';
   $('#app').innerHTML = `
   <h1>${esc(S.title || 'Gluggaskipti')}</h1>
-  <p class="lead">${esc(S.lysing || 'Ýttu á þá glugga á teikningunni sem þarf að skipta út. Ýttu aftur til að afmerkja. Hægt er að þysja inn með tveimur fingrum eða hnöppunum.')}</p>
+  <p class="lead">${esc(S.lysing || (multi()
+    ? `Hér eru ${S.sheets.length} teikningar. Flettu á milli þeirra og ýttu á þá glugga sem þarf að skipta út. Ýttu aftur til að afmerkja. Hægt er að þysja inn með tveimur fingrum eða hnöppunum.`
+    : 'Ýttu á þá glugga á teikningunni sem þarf að skipta út. Ýttu aftur til að afmerkja. Hægt er að þysja inn með tveimur fingrum eða hnöppunum.'))}</p>
   <section class="card" aria-labelledby="h-t">
-    <h2 id="h-t">Teikning <span class="muted" style="font-weight:500">· ${S.pins.length} gluggar merktir inn</span></h2>
-    <div class="vw" id="vw"><div class="in" id="in" style="width:${S.w}px;height:${S.h}px">
-      <img id="im" src="${esc(S.img)}" width="${S.w}" height="${S.h}" alt="Útlitsteikning">
-      ${S.pins.map(p => `<button type="button" class="mk" data-id="${esc(p.id)}" aria-pressed="false" style="left:${p.x*100}%;top:${p.y*100}%" aria-label="Gluggi ${esc(p.label)}"><span>${esc(p.label)}</span></button>`).join('')}
-    </div>
-    <div class="zb"><button type="button" data-z="in" aria-label="Þysja inn">＋</button><button type="button" data-z="out" aria-label="Þysja út">－</button><button type="button" data-z="fit" aria-label="Sýna alla teikninguna">⤢</button></div></div>
-    <div class="hint">Ýttu á númeruðu hringina til að merkja glugga sem þarf að skipta út.</div>
+    <h2 id="h-t">${multi() ? 'Teikningar' : 'Teikning'} <span class="muted" style="font-weight:500">· ${total()} gluggar merktir inn</span></h2>
+    <div id="sheet"></div>
   </section>
   <section class="card" aria-labelledby="h-sel">
     <h2 id="h-sel">Merktir gluggar</h2>
@@ -113,19 +126,42 @@ function render(){
       <button class="btn" type="submit" id="send">Senda merkta glugga</button>
     </form>
   </section>`;
-  setupViewer();
-  document.querySelectorAll('.mk').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); upd(); }));
+  drawSheet();
   $('#none').onclick = () => { sel.clear(); upd(); };
   $('#f').addEventListener('submit', send);
   for(const n of ['nafn','netfang']) $('#f').elements[n].addEventListener('blur', () => check(n));
   try{ const m = JSON.parse(localStorage.getItem('vp_cust') || 'null'); if(m){ for(const k of ['nafn','netfang','fyrirtaeki']) if(m[k]) $('#f').elements[k].value = m[k]; } }catch(e){}
   upd();
 }
+function drawSheet(){
+  const sh = SHT(), n = S.sheets.length;
+  $('#sheet').innerHTML = `
+    ${multi() ? `<div class="shs" role="tablist" aria-label="Teikningar">${S.sheets.map((x, k) => `<button type="button" role="tab" data-sh="${k}" aria-current="${k===cur}">${esc(shName(x, k))}<b data-cnt="${k}" hidden></b></button>`).join('')}</div>` : ''}
+    <div class="vw" id="vw"><div class="in" id="in" style="width:${sh.w}px;height:${sh.h}px">
+      <img id="im" src="${esc(sh.img)}" width="${sh.w}" height="${sh.h}" alt="${esc(shName(sh, cur))}">
+      ${sh.pins.map(p => `<button type="button" class="mk" data-id="${esc(p.id)}" aria-pressed="false" style="left:${p.x*100}%;top:${p.y*100}%" aria-label="Gluggi ${esc(p.label)}"><span>${esc(p.label)}</span></button>`).join('')}
+    </div>
+    <div class="zb"><button type="button" data-z="in" aria-label="Þysja inn">＋</button><button type="button" data-z="out" aria-label="Þysja út">－</button><button type="button" data-z="fit" aria-label="Sýna alla teikninguna">⤢</button></div></div>
+    <div class="hint">Ýttu á númeruðu hringina til að merkja glugga sem þarf að skipta út.${sh.pins.length ? '' : ' Engir gluggar eru merktir inn á þessa teikningu.'}</div>
+    ${multi() ? `<div class="nav"><button type="button" data-step="-1" ${cur===0?'disabled':''}>‹ Fyrri</button><span class="muted">${cur+1} af ${n}</span><button type="button" data-step="1" ${cur===n-1?'disabled':''}>Næsta ›</button></div>` : ''}`;
+  setupViewer();
+  document.querySelectorAll('.mk').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const id = b.dataset.id; sel.has(id) ? sel.delete(id) : sel.add(id); upd(); }));
+  document.querySelectorAll('[data-sh]').forEach(b => b.onclick = () => go(+b.dataset.sh));
+  document.querySelectorAll('[data-step]').forEach(b => b.onclick = () => go(cur + +b.dataset.step));
+  const a = document.querySelector('.shs [aria-current=true]'); if(a) a.scrollIntoView({block:'nearest', inline:'center'});
+  upd();
+}
+function go(k){ if(k < 0 || k >= S.sheets.length || k === cur) return; cur = k; drawSheet(); $('#h-t').scrollIntoView({block:'start', behavior:'smooth'}); }
 function upd(){
   document.querySelectorAll('.mk').forEach(b => b.setAttribute('aria-pressed', sel.has(b.dataset.id)));
-  const ch = S.pins.filter(p => sel.has(p.id));
-  $('#chips').innerHTML = ch.length
-    ? `<div class="chips">${ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div><p class="muted" style="margin:10px 0 0">${ch.length} ${ch.length===1?'gluggi merktur':'gluggar merktir'}</p>`
+  S.sheets.forEach((sh, k) => { const c = sh.pins.filter(p => sel.has(p.id)).length, el = document.querySelector(`[data-cnt="${k}"]`); if(el){ el.textContent = c; el.hidden = !c; } });
+  const groups = S.sheets.map((sh, k) => ({k, name: shName(sh, k), ch: sh.pins.filter(p => sel.has(p.id))})).filter(g => g.ch.length);
+  const n = groups.reduce((a, g) => a + g.ch.length, 0);
+  $('#chips').innerHTML = n
+    ? (multi()
+        ? groups.map(g => `<div class="grp"><div>${esc(g.name)}</div><div class="chips">${g.ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div></div>`).join('')
+        : `<div class="chips">${groups[0].ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div>`)
+      + `<p class="muted" style="margin:10px 0 0">${n} ${n===1?'gluggi merktur':'gluggar merktir'}</p>`
     : '<p class="muted" style="margin:0">Engir gluggar merktir enn.</p>';
 }
 
@@ -133,8 +169,9 @@ function upd(){
 function setupViewer(){
   const vw = $('#vw'), inn = $('#in');
   const apply = () => { inn.style.transform = `translate(${vz.x}px,${vz.y}px) scale(${vz.s})`; inn.style.setProperty('--inv', Math.min(1/vz.s, 6)); };
-  const size = () => { const w = vw.clientWidth; vw.style.height = Math.round(Math.min(innerHeight*0.72, Math.max(260, w*S.h/S.w*1.12))) + 'px'; };
-  const fit = () => { size(); const r = vw.getBoundingClientRect(); fitS = Math.min(r.width/S.w, r.height/S.h); vz = {s:fitS, x:(r.width-S.w*fitS)/2, y:(r.height-S.h*fitS)/2}; apply(); };
+  const SW = SHT().w, SHh = SHT().h;
+  const size = () => { const w = vw.clientWidth; vw.style.height = Math.round(Math.min(innerHeight*0.72, Math.max(260, w*SHh/SW*1.12))) + 'px'; };
+  const fit = () => { size(); const r = vw.getBoundingClientRect(); fitS = Math.min(r.width/SW, r.height/SHh); vz = {s:fitS, x:(r.width-SW*fitS)/2, y:(r.height-SHh*fitS)/2}; apply(); };
   const clamp = s => Math.max(fitS*.8, Math.min(s, fitS*14));
   const zoomAt = (px,py,ns) => { ns = clamp(ns); vz.x = px-(px-vz.x)*(ns/vz.s); vz.y = py-(py-vz.y)*(ns/vz.s); vz.s = ns; apply(); };
   const rel = e => { const r = vw.getBoundingClientRect(); return {x:e.clientX-r.left, y:e.clientY-r.top}; };
@@ -157,7 +194,7 @@ function setupViewer(){
   vw.addEventListener('pointerup', up); vw.addEventListener('pointercancel', up);
   vw.querySelector('.zb').addEventListener('click', e => { const b = e.target.closest('[data-z]'); if(!b) return; const r = vw.getBoundingClientRect();
     if(b.dataset.z === 'fit') fit(); else zoomAt(r.width/2, r.height/2, vz.s*(b.dataset.z === 'in' ? 1.6 : 1/1.6)); });
-  addEventListener('resize', fit);
+  if(rsz) removeEventListener('resize', rsz); rsz = fit; addEventListener('resize', fit);
   fit();
 }
 
