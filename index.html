@@ -177,7 +177,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .fl input,.fl textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fafbfc;outline:0}
 .fl input:focus,.fl textarea:focus{border-color:var(--acc);background:#fff}
 textarea{resize:vertical;min-height:64px}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2>*{min-width:0}
 .photos{display:flex;gap:8px;flex-wrap:wrap}
 .photos .ph1{width:72px;height:72px;border-radius:10px;background:#eceef1 center/cover;cursor:pointer;border:1px solid var(--line)}
 .photos .addp{width:72px;height:72px;border-radius:10px;border:2px dashed #cfd3da;background:#fff;font-size:22px;color:var(--acct)}
@@ -425,7 +425,7 @@ async function loadAllSc(){
     if(c&&(c.eTag===it.eTag||c.dirty||c.saving))return;
     try{const r=await fetch(it['@microsoft.graph.downloadUrl']);SC.set(id,{d:normSc(await r.json(),id),eTag:it.eTag})}catch(e){}
   });
-  for(const[id,rec]of SC)if(id!==PEOPLE_ID&&rec&&rec.d&&rec.d.path&&!inArea(rec.d.path))SC.delete(id);
+  for(const[id,rec]of SC)if(id!==PEOPLE_ID&&rec&&rec.d&&rec.d.path&&(!inArea(rec.d.path)||(pmAllow&&!pmNames.has(projOf(rec.d.path)))))SC.delete(id);
   allScAt=Date.now();
 }
 async function pool(arr,n,fn){let i=0;await Promise.all(Array.from({length:Math.min(n,arr.length)},async()=>{while(i<arr.length)await fn(arr[i++])}))}
@@ -499,8 +499,52 @@ function showAreaPick(first){const d=$('#dlg'),b=$('#dbox');
   b.innerHTML=`<h4>${first?'Veldu svæði':'Skipta um svæði'}</h4><p>Hvort svæði hefur sín verkefni, skjöl og tímaskráningu.</p><div class="apick">${Object.entries(AREAS).map(([k,a])=>`<button data-ar="${k}" class="${k===area&&!first?'on':''}" style="background:${a.col}"><i></i><div><b>ARMAÞING</b><span>${a.sub}</span></div></button>`).join('')}</div>${first?'':'<div class="dbtns"><button class="btn ghost" data-ar="">Hætta við</button></div>'}`;
   d.classList.add('open');d.onclick=async ev=>{const t=ev.target.closest('[data-ar]');if(!t){if(ev.target===d&&!first){d.classList.remove('open');d.onclick=null}return}d.classList.remove('open');d.onclick=null;const k=t.dataset.ar;if(!k)return;if(first)localStorage.setItem('vp_area',k);if(k===area&&!first)return;await switchArea(k)}}
 async function switchArea(k){flushAll();area=k;localStorage.setItem('vp_area',k);document.body.dataset.area=k;$('#view').innerHTML='<div class="loading"><span class="spin"></span></div>';
-  try{await initDrive();openFolder(0);toast(AR().name)}catch(e){if(e instanceof AuthErr)return needLogin();toast('Villa: '+e.message,5000)}}
+  try{await initDrive();await loadAcl();openFolder(0);toast(AR().name)}catch(e){if(e instanceof AuthErr)return needLogin();toast('Villa: '+e.message,5000)}}
 $('#title').addEventListener('click',()=>{if(rootItem&&view==='folder'&&trail.length===1)showAreaPick(false)});
+/* aðgangur fólks með Microsoft-innskráningu: stjórnendur og verkefnastjórar */
+const ADM0=['robert@armathing.is','arnar@armathing.is'];
+let ACL=null,role='admin',pmAllow=null,pmNames=new Set();
+const lc=s=>String(s||'').trim().toLowerCase();
+async function loadAcl(){
+  try{const r=await jRead('adgangur','adgangur.json');ACL=(r&&r.d)||null}catch(e){if(e instanceof AuthErr)throw e;ACL=null}
+  const em=lc(me.email);pmAllow=null;pmNames=new Set();
+  if(!ACL||!(ACL.admins||[]).length||ACL.admins.map(lc).includes(em)){role='admin';return}
+  const pm=ACL.pms&&ACL.pms[em];
+  if(!pm){role='none';pmAllow=new Set();return}
+  role='pm';pmAllow=new Set(Object.keys(pm.projects||{}).filter(k=>pm.projects[k]));
+  try{pmNames=new Set((await children(rootItem.id)).filter(i=>i.folder&&pmAllow.has(i.id)).map(i=>i.name))}catch(e){}
+}
+const allowedP=id=>!pmAllow||pmAllow.has(id);
+function showNoAccess(){setHeader('');$('#menu').hidden=true;$('#view').innerHTML=`<div class="center"><span class="logo"><i></i></span><h1>Enginn aðgangur</h1><p>Þú (${esc(me.email)}) hefur ekki fengið aðgang að Verkpunktum. Hafðu samband við stjórnanda hjá Armaþingi.</p><button class="btn" onclick="location.reload()">Reyna aftur</button></div>`}
+async function aclEdit(){
+  const projs=[];try{for(const a of Object.values(AREAS)){const fo=await ensureDir(topItem.id,a.dir);for(const i of await children(fo.id))if(i.folder)projs.push({id:i.id,name:i.name,area:a.dir})}}catch(e){}
+  const S0=JSON.parse(JSON.stringify(ACL||{v:1,admins:[...new Set([lc(me.email),...ADM0].filter(Boolean))],pms:{}}));S0.admins=(S0.admins||[]).map(lc);S0.pms=S0.pms||{};let open='';
+  const dlg=$('#dlg'),b=$('#dbox'),isEm=x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
+  const draw=()=>{const P=Object.entries(S0.pms).sort((x,y)=>(x[1].name||x[0]).localeCompare(y[1].name||y[0],'is'));
+    b.innerHTML=`<h4>Aðgangur að appinu</h4><p style="font-size:13px">Fyrir fólk sem skráir sig inn með Microsoft (@armathing.is). Starfsmenn og undirverktakar fá tengil undir Tímaskráning → Notendur.</p>
+    <div class="fl" style="margin:6px 0 4px">Stjórnendur – aðgangur að öllu (${S0.admins.length})</div>
+    <div class="card rows" style="margin:0 0 6px">${S0.admins.map(e=>`<div class="row"><div class="ico">⭐</div><div class="grow"><b>${esc(e)}</b>${e===lc(me.email)?'<small>þú</small>':''}</div><button class="btn ghost" data-rma="${esc(e)}" style="padding:4px 10px">✕</button></div>`).join('')}</div>
+    <div class="row2"><input id="aAdm" type="email" placeholder="netfang@armathing.is"><button class="btn ghost" data-adda="1">＋ Stjórnandi</button></div>
+    <div class="fl" style="margin:14px 0 4px">Verkefnastjórar – sjá aðeins valin verk (${P.length})</div>
+    <div class="wpick accl">${P.map(([em,p])=>{const n=Object.keys(p.projects||{}).filter(k=>p.projects[k]).length,o=open===em;return`<div class="accr${o?' on':''}"><button data-pm="${esc(em)}">${o?'▾':'▸'} ${esc(p.name||em)} <small style="color:var(--mut);font-weight:400">${esc(p.name?em:'')} · ${n} verk</small></button>${o?`<div style="padding:0 4px 8px 22px">${Object.values(AREAS).map(a=>{const L=projs.filter(x=>x.area===a.dir);return L.length?`<div class="dmut" style="font-size:12px;margin:6px 0 2px">${esc(a.dir)}</div><div class="acchs" style="padding:0">${L.map(x=>`<button class="acch${p.projects&&p.projects[x.id]?' on':''}" data-pp="${esc(x.id)}">${p.projects&&p.projects[x.id]?'✓ ':''}${esc(x.name)}</button>`).join('')}</div>`:''}).join('')}<button class="btn ghost" data-rmp="${esc(em)}" style="margin-top:8px;padding:4px 10px;color:#b91c1c">Fjarlægja verkefnastjóra</button></div>`:''}</div>`}).join('')||'<p class="dmut">Engir verkefnastjórar enn.</p>'}</div>
+    <div class="row2" style="margin-top:6px"><input id="pName" placeholder="Nafn"><input id="pEm" type="email" placeholder="netfang@armathing.is"></div><button class="btn ghost" data-addp="1" style="width:100%;margin-top:6px">＋ Verkefnastjóri</button>
+    <div class="dbtns"><button class="btn ghost" data-ax="0">Hætta við</button><button class="btn" data-ax="1">Vista</button></div>`};
+  draw();dlg.classList.add('open');
+  const ok=await new Promise(done=>{dlg.onclick=ev=>{const t=ev.target;let el;if(t===dlg)return;
+    if(el=t.closest('[data-rma]')){S0.admins=S0.admins.filter(x=>x!==el.dataset.rma);return draw()}
+    if(t.closest('[data-adda]')){const v=lc($('#aAdm').value);if(!isEm(v))return toast('Sláðu inn gilt netfang');if(!S0.admins.includes(v))S0.admins.push(v);delete S0.pms[v];return draw()}
+    if(t.closest('[data-addp]')){const v=lc($('#pEm').value),nm=$('#pName').value.trim();if(!isEm(v))return toast('Sláðu inn gilt netfang');if(S0.admins.includes(v))return toast('Þessi er þegar stjórnandi');S0.pms[v]=S0.pms[v]||{name:nm,projects:{}};if(nm)S0.pms[v].name=nm;open=v;return draw()}
+    if(el=t.closest('[data-pm]')){open=open===el.dataset.pm?'':el.dataset.pm;return draw()}
+    if(el=t.closest('[data-pp]')){const p=S0.pms[open];if(p){p.projects=p.projects||{};if(p.projects[el.dataset.pp])delete p.projects[el.dataset.pp];else p.projects[el.dataset.pp]=true}return draw()}
+    if(el=t.closest('[data-rmp]')){delete S0.pms[el.dataset.rmp];open='';return draw()}
+    if(el=t.closest('[data-ax]')){dlg.classList.remove('open');dlg.onclick=null;done(el.dataset.ax==='1')}}});
+  if(!ok)return;
+  if(!S0.admins.length)return toast('Það þarf að vera minnst einn stjórnandi',5000);
+  if(!S0.admins.includes(lc(me.email))&&!await ask({title:'Fjarlægja sjálfan þig?',text:'Þú ert ekki lengur á lista yfir stjórnendur og missir aðganginn að þessari síðu.',ok:'Já, vista',danger:true}))return;
+  S0.updatedAt=Date.now();S0.updatedBy=me.email;
+  await jUpdate('adgangur','adgangur.json',()=>S0,()=>({v:1}));
+  await loadAcl();toast('Aðgangur vistaður');if(role==='none')return showNoAccess();openFolder(0);
+}
 function showSetup(){
   setHeader('');
   $('#view').innerHTML=`<div class="center"><span class="logo"><i></i></span><h1>Verkpunktar</h1><p>Appið hefur ekki verið tengt við Microsoft ennþá.</p>
@@ -566,7 +610,7 @@ async function openFolder(idx,item){
   setHeader(trail.length>1?f.name:'',trail.length>1?trail.slice(0,-1).map(t=>t.name).join(' › '):cfg.driveName,trail.length>1);
   $('#view').classList.remove('full');
   $('#view').innerHTML='<div class="loading"><span class="spin"></span></div>';
-  try{items=await children(f.id)}catch(e){if(e instanceof AuthErr)return needLogin();$('#view').innerHTML=`<div class="wrap"><div class="empty"><b>Gat ekki opnað möppuna</b>${esc(e.message)}<br><br><button class="btn" onclick="openFolder(${trail.length-1})">Reyna aftur</button></div></div>`;return}
+  try{items=await children(f.id);if(trail.length===1&&pmAllow)items=items.filter(i=>!i.folder||pmAllow.has(i.id))}catch(e){if(e instanceof AuthErr)return needLogin();$('#view').innerHTML=`<div class="wrap"><div class="empty"><b>Gat ekki opnað möppuna</b>${esc(e.message)}<br><br><button class="btn" onclick="openFolder(${trail.length-1})">Reyna aftur</button></div></div>`;return}
   if(f.id!==curFolder().id)return;
   renderFolder(true);
   pool(items.filter(isDrawing),4,async it=>{try{await loadSc(it.id,true)}catch(e){}if(view==='folder'&&curFolder().id===f.id&&folderTab==='skjol')renderFolder(false)});
@@ -586,7 +630,7 @@ function renderFolder(reset){
     tlLoad(false);const SF=stFiltHTML(subs),vis=subs.filter(s=>stMatch(s.id));h+=SF;
     h+=subs.length?(vis.length?`<div class="card rows">${vis.map(s=>{const st=stOf(s.id);return`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${(()=>{const g=tlFirst(s.id,'gluggar'),u=tlFirst(s.id,'upphaf');return g||u?[g&&'🪟 Gluggar '+fmtDue(g.date),u&&'🚧 Hefst '+fmtDue(u.date)].filter(Boolean).join(' · '):s.folder.childCount+' atriði · breytt '+fmt(Date.parse(s.lastModifiedDateTime))})()}</small>${(()=>{const m=tlCounts(),c=m&&m[s.name];const n=c?c.gluggi+c.hurd+c.gler:0;return n?`<div class="pbar" title="Mælt ${c.dn} af ${n}"><i style="width:${Math.round(c.dn/n*100)}%"></i></div><small style="font-size:11px">Mælt ${c.dn} af ${n}</small>`:''})()}</div>${st?`<span class="stchip" style="background:${PST[st][1]}">${PST[st][0]}</span>`:''}<span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty">Engin verkefni með þessa stöðu.</div>')
       :`<div class="empty"><b>Engin verkefni enn</b>Stofnaðu verkefni – það verður að möppu í ${esc(cfg.driveName)}.</div>`;
-    h+=`<button class="btn fab" data-act="newfolder">＋ Nýtt verkefni</button>`;
+    if(role!=='pm')h+=`<button class="btn fab" data-act="newfolder">＋ Nýtt verkefni</button>`;
     return v.innerHTML=h+'</div>';
   }
   h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}
@@ -736,7 +780,7 @@ $('#back').onclick=()=>{if(view==='people'||view==='timar')return openFolder(tra
 $('#menu').onclick=()=>{
   const L=[];const f=curFolder();
   if(view==='folder'){
-    if(trail.length===1)L.push({label:'＋ Nýtt verkefni',fn:newFolder},{label:'⇄ Skipta um svæði ('+AR().dir+')',fn:()=>showAreaPick(false)});
+    if(trail.length===1){if(role!=='pm')L.push({label:'＋ Nýtt verkefni',fn:newFolder});L.push({label:'⇄ Skipta um svæði ('+AR().dir+')',fn:()=>showAreaPick(false)});if(role==='admin')L.push({label:'👥 Aðgangur að appinu',fn:aclEdit})}
     else L.push({label:'＋ Ný mappa',fn:newFolder},{label:'⬆ Hlaða upp teikningu / mynd',fn:pickSheets},{label:'✎ Endurnefna möppu',fn:renameFolder},{label:'🗑 Eyða möppu',danger:true,fn:deleteFolder});
     L.push({label:'↗ Opna möppuna í OneDrive',fn:()=>window.open((f.item&&f.item.webUrl)||'#','_blank')});
   }
@@ -1335,7 +1379,7 @@ async function tLoad(){
   const st=await tRead('stillingar.json');tSt={...tStInit(),...(st?st.d:{})};tSt.workers=tSt.workers||{};tSt.projects=tSt.projects||{};
   const[a,b]=tRange(),ms=new Set([tMk(a),tMk(b-1),tMk(Date.now())]);const pm=new Date();pm.setUTCDate(1);pm.setUTCMonth(pm.getUTCMonth()-1);ms.add(tMk(pm.getTime()));
   await Promise.all([...ms].map(async m=>{const f=await tRead(`faerslur-${m}.json`);tMonths.set(m,(f&&f.d&&f.d.entries)||{})}));
-  try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){if(e instanceof AuthErr)throw e}
+  try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){if(e instanceof AuthErr)throw e}
 }
 async function tReload(){await tLoad();if(view==='timar')renderTimar()}
 async function openTimar(){
@@ -1358,7 +1402,7 @@ const tMap=l=>`https://maps.google.com/?q=${l.lat},${l.lng}`;
 function tWhere(d,radius,l){if(!l)return'<span class="tchip" title="Engin staðsetning">? staðs.</span>';if(d==null)return`<a class="tchip" href="${tMap(l)}" target="_blank" rel="noopener" title="Verkefnið hefur enga staðsetningu">📍</a>`;const ok=d<=(radius||200);return`<a class="tchip ${ok?'ok':'warn'}" href="${tMap(l)}" target="_blank" rel="noopener">${ok?'✓ á staðnum':'⚠ '+tKm(d)}</a>`}
 const tProjAll=()=>[...tProjects.map(p=>({id:p.id,name:p.name})),{id:'annad',name:'Annað'}];
 const tProjByName=n=>tProjAll().find(p=>p.name===n)||tAll().map(e=>({id:e.pid,name:e.pname})).find(p=>p.name===n);
-const tFilt=()=>{const[a,b]=tRange();return tAll().filter(e=>e.start>=a&&e.start<b&&(!tFw||e.wid===tFw)&&(!tFp||e.pid===tFp))};
+const tFilt=()=>{const[a,b]=tRange();return tAll().filter(e=>e.start>=a&&e.start<b&&(!tFw||e.wid===tFw)&&(!tFp||e.pid===tFp)&&(!pmAllow||pmAllow.has(e.pid)))};
 function renderTimar(){
   const v=$('#view'),sc=v.scrollTop;
   let h=`<div class="wrap"><h2>Tímaskráning</h2><div class="tabs">${[['yfirlit','Yfirlit'],['starfsmenn','Notendur'],['verkefni','Verkstaðir']].map(([k,l])=>`<button data-tt="${k}" class="${tTab===k?'on':''}">${l}</button>`).join('')}</div>`;
@@ -1451,7 +1495,7 @@ const UKN={starfsmadur:'Starfsmaður',verkstjori:'Verkstjóri',undirverktaki:'Un
 const accDef=k=>k==='verkkaupi'?{edit:false,docs:false,tl:true}:{edit:true,docs:true,tl:true};
 async function wAccess(id,isNew){
   const w=tSt.workers[id];if(!w)return false;
-  if(!tProjects.length)try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){}
+  if(!tProjects.length)try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){}
   const S0={kind:w.kind||'starfsmadur',clock:w.clock!==false,acc:JSON.parse(JSON.stringify(w.access||{}))};const dlg=$('#dlg'),b=$('#dbox');
   const chip=(pid,k,l)=>`<button class="acch${S0.acc[pid][k]?' on':''}" data-ap="${esc(pid)}" data-ak="${k}">${S0.acc[pid][k]?'✓ ':''}${l}</button>`;
   const draw=()=>{const n=Object.keys(S0.acc).length;b.innerHTML=`<h4>${isNew?'Aðgangur fyrir ':''}${esc(w.name)}</h4>
@@ -1693,6 +1737,7 @@ function showSvor(){
   try{
     const u=await gj('/me?$select=displayName,mail,userPrincipalName');me={name:u.displayName||'',email:u.mail||u.userPrincipalName||''};
     try{await initDrive()}catch(e){if(e instanceof AuthErr)throw e;if(cfg.driveBase!=='/me/drive'){toast('Gat ekki opnað „'+cfg.driveName+'“ – nota mitt OneDrive',5000);cfg={driveBase:'/me/drive',driveName:'Mitt OneDrive'};ls.set('vp_cfg',cfg);await initDrive()}else throw e}
+    await loadAcl();if(role==='none')return showNoAccess();
     setSync();openFolder(0);loadSc(PEOPLE_ID).then(()=>render()).catch(()=>{});if(!localStorage.getItem('vp_area'))setTimeout(()=>showAreaPick(true),400);
   }catch(e){if(e instanceof AuthErr)return showLogin();console.error(e);$('#view').innerHTML=`<div class="center"><h1>Villa</h1><p>${esc(e.message)}</p><button class="btn" onclick="location.reload()">Reyna aftur</button></div>`}
 })();
