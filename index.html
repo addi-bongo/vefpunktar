@@ -13,7 +13,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Verkpunktar</title>
 <style>
-:root{--bg:#f4f3ef;--card:#fff;--ink:#141414;--mut:#6b6b6b;--line:#e4e2dc;--acc:#fbba2f;--accd:#e5a312;--acct:#9a6b00;--acci:#141414;--hd:#141414;--r:12px}
+:root{--bg:#f4f3ef;--card:#fff;--ink:#141414;--mut:#6b6b6b;--line:#e4e2dc;--acc:#1A4FA0;--accd:#143d7c;--acct:#1A4FA0;--acci:#fff;--hd:#141414;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
@@ -28,7 +28,7 @@ header button:active{background:#ffffff1f}
 #title b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #title small{display:block;opacity:.6;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo{display:inline-flex;align-items:center;gap:8px}
-.logo i{width:26px;height:26px;border-radius:6px;background:#141414 url(icon-192.png) center/cover;display:inline-block;flex:none}
+.logo i{width:26px;height:26px;border-radius:6px;background:#fff url(icon-192.png) center/cover;display:inline-block;flex:none}
 #banner{background:#fff4e5;color:#7a4500;font-size:13px;padding:7px 14px;flex:none}
 #banner:empty{display:none}
 main{flex:1;overflow:auto;position:relative}
@@ -43,7 +43,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .rows .row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .rows .row:last-child{border-bottom:0}
 .rows .row:active{background:#f7f7f9}
-.ico{width:38px;height:38px;border-radius:10px;background:#fff4d6;color:var(--acct);display:grid;place-items:center;font-size:19px;flex:none}
+.ico{width:38px;height:38px;border-radius:10px;background:#e8eef8;color:var(--acct);display:grid;place-items:center;font-size:19px;flex:none}
 .grow{flex:1;min-width:0}
 .grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .grow small{color:var(--mut);font-size:13px}
@@ -73,7 +73,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .stl{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#f1f2f4}
 .empty{text-align:center;color:var(--mut);padding:40px 20px}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
-.fab{position:fixed;right:18px;bottom:22px;z-index:5;box-shadow:0 6px 18px #fbba2f66;border-radius:28px;padding:14px 20px}
+.fab{position:fixed;right:18px;bottom:22px;z-index:5;box-shadow:0 6px 18px #1A4FA055;border-radius:28px;padding:14px 20px}
 /* viewer */
 .viewer{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
 .viewer.adding{cursor:crosshair}
@@ -990,7 +990,7 @@ function dashHTML(){
   let h=`<h2 style="margin-bottom:2px">${greet}${me.name?', '+esc(me.name.split(' ')[0]):''}</h2><div class="drive">${esc(dayLongIs(now))}</div>
   <div class="dtiles"><div class="dtile" data-dact="timar"><b>${tLoadedAt?open.length:'…'}</b><span>í vinnu núna</span></div><div class="dtile${late?' bad':''}" data-rtab="punktar"><b>${late}</b><span>punktar yfir gjalddaga</span></div><div class="dtile" data-dact="svor"><b>${cust.length}</b><span>svör viðskiptavina, 7 dagar</span></div></div>`;
   if(forgot.length)h+=`<div class="card dwarn" data-dact="timar"><b>⚠ ${forgot.length===1?esc(forgot[0].wname)+' hefur':forgot.length+' manns hafa'} verið skráð inn í meira en 10 klst.</b><br>Gleymdist að stimpla út? Opnaðu tímaskráninguna til að laga það.</div>`;
-  h+=`<h3>Í vinnu núna</h3>`+(open.length?`<div class="card rows">${open.map(e=>`<div class="row" data-dact="timar"><div class="avatar" style="background:#141414;color:#fbba2f">${esc(initials(e.wname))}</div><div class="grow"><b>${esc(e.wname)}</b><small>${esc(e.pname)}${e.task?' · '+esc(e.task):''} · síðan kl. ${tHM(e.start)}${now-e.start>10*36e5?' · ⚠ gleymdist að stimpla út?':''}</small></div><b>${tH(tWorked(e,now))} klst</b></div>`).join('')}</div>`
+  h+=`<h3>Í vinnu núna</h3>`+(open.length?`<div class="card rows">${open.map(e=>`<div class="row" data-dact="timar"><div class="avatar" style="background:#1A4FA0;color:#fff">${esc(initials(e.wname))}</div><div class="grow"><b>${esc(e.wname)}</b><small>${esc(e.pname)}${e.task?' · '+esc(e.task):''} · síðan kl. ${tHM(e.start)}${now-e.start>10*36e5?' · ⚠ gleymdist að stimpla út?':''}</small></div><b>${tH(tWorked(e,now))} klst</b></div>`).join('')}</div>`
     :`<div class="card dpad"><span class="dmut">${tLoadedAt?(Object.values(tSt.workers||{}).some(w=>!w.deleted)?'Enginn skráður inn eins og er.':'Engir starfsmenn í tímaskráningu enn.'):'Sæki…'}</span> <a class="dlink" data-dact="timar">Opna tímaskráningu ›</a></div>`);
   h+=`<h3 id="dsvor">Nýtt frá viðskiptavinum</h3>`+(cust.length?`<div class="card rows">${cust.slice(0,8).map(({fid,rec,s})=>`<div class="row" data-dsheet="${esc(fid)}"><div class="ico">⇄</div><div class="grow"><b>${esc(s.nafn)}${s.fyrirtaeki?' · '+esc(s.fyrirtaeki):''}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')} · ${s.gluggar&&s.gluggar.length?esc(s.gluggar.length+(s.gluggar.length===1?' gluggi: ':' gluggar: ')+s.gluggar.join(', ')):'engir gluggar merktir'} · ${fmt(s.at)}</small>${s.athugasemd?`<small style="display:block">„${esc(s.athugasemd.slice(0,140))}“</small>`:''}</div><span class="chev">›</span></div>`).join('')}</div>`
     :`<div class="card dpad"><span class="dmut">Engin ný svör síðustu 7 daga.</span></div>`);
