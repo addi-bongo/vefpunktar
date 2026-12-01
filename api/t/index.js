@@ -145,6 +145,161 @@ function pubEntry(e, now) {
   };
 }
 
+// ---------------- Verkaðgangur: teikningar, punktar, skjöl, tímalína ----------------
+const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd"];
+const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir"];
+const PHOTO_DIR = "Myndir punkta";
+const isDraw = (n) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n || "");
+const accOf = (w) => (w.access && typeof w.access === "object" ? w.access : {});
+const STAGES = { maeling: "Mæling", tilbod: "Tilboð sent", framleidsla: "Í framleiðslu", uppsetning: "Uppsetning", lokid: "Lokið", hafnad: "Hafnað" };
+async function accessList(w, A, projects) {
+  const acc = accOf(w), ids = Object.keys(acc);
+  if (!ids.length) return [];
+  const names = new Map((projects || []).map((p) => [p.id, p.name]));
+  let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
+  const stages = (tl && tl.d && tl.d.stages) || {};
+  const out = [];
+  for (const id of ids) {
+    let name = names.get(id);
+    if (!name) { const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name`); if (!r.ok) continue; name = (await r.json()).name; }
+    const s = stages[id] && STAGES[stages[id].s] ? STAGES[stages[id].s] : "";
+    out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, "is"));
+}
+async function inProject(item, pid) {
+  let p = item.parentReference && item.parentReference.id;
+  for (let i = 0; i < 8 && p; i++) {
+    if (p === pid) return true;
+    const r = await g(`${drive()}/items/${encodeURIComponent(p)}?$select=id,parentReference`);
+    if (!r.ok) return false;
+    const j = await r.json(); p = j.parentReference && j.parentReference.id;
+  }
+  return false;
+}
+async function listTree(id, depth, out, rel) {
+  const r = await g(`${drive()}/items/${encodeURIComponent(id)}/children?$select=id,name,file,folder,size,lastModifiedDateTime&$top=500`);
+  if (!r.ok) return;
+  const j = await r.json();
+  for (const i of j.value || []) {
+    if (i.folder) { if (HIDE_DIRS.includes(i.name) || i.name.startsWith(".") || depth >= 3) continue; await listTree(i.id, depth + 1, out, rel ? rel + " / " + i.name : i.name); }
+    else if (i.file) out.push({ id: i.id, name: i.name, size: i.size || 0, mime: i.file.mimeType || "", folder: rel || "", mod: i.lastModifiedDateTime });
+  }
+}
+const livePins = (d) => Object.entries((d && d.pins) || {}).filter(([, p]) => p && !p.deleted);
+async function verk(context, req, action, q, A, st, w, now) {
+  const acc = accOf(w), b = req.body && typeof req.body === "object" ? req.body : {};
+  const pid = String(q.pid || b.pid || "");
+  const a = acc[pid];
+  if (!a) throw new UErr(403, "Þú hefur ekki aðgang að þessu verki");
+  const pr = await g(`${drive()}/items/${encodeURIComponent(pid)}?$select=id,name,folder,parentReference`);
+  if (!pr.ok) throw new UErr(404, "Verkið fannst ekki");
+  const proj = await pr.json();
+  const who = w.name + (w.company ? " (" + w.company + ")" : "");
+  const getFile = async (id) => {
+    const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,file,size,parentReference`);
+    if (!r.ok) throw new UErr(404, "Skráin fannst ekki");
+    const f = await r.json();
+    if (!f.file || !(await inProject(f, pid))) throw new UErr(403, "Þú hefur ekki aðgang að þessari skrá");
+    return f;
+  };
+  if (action === "verk" && req.method === "GET") {
+    const files = []; await listTree(pid, 0, files, "");
+    const drawings = [];
+    for (const f of files.filter((x) => isDraw(x.name))) {
+      let pins = 0, open = 0;
+      try { const sc = await readJson(`${DATA}/${f.id}.json`); for (const [, p] of livePins(sc && sc.d)) { pins++; if (p.status !== "lokid") open++; } } catch (e) {}
+      drawings.push({ ...f, pins, open });
+    }
+    const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl }, drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
+    if (a.docs) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
+    let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
+    const sg = tl && tl.d && tl.d.stages && tl.d.stages[pid];
+    res.stage = sg && STAGES[sg.s] ? STAGES[sg.s] : "";
+    if (a.tl) {
+      res.timeline = Object.values((tl && tl.d && tl.d.items) || {}).filter((x) => x && x.pid === pid && !x.deleted && x.date)
+        .map((x) => ({ type: x.type, date: x.date, label: x.label || "", note: x.note || "", qty: x.qty || "", done: !!x.done })).sort((x, y) => x.date.localeCompare(y.date));
+      let db = null; try { db = await readJson(`${DATA}/dagbok/${pid}.json`); } catch (e) {}
+      res.dagbok = Object.values((db && db.d && db.d.entries) || {}).filter((x) => x && !x.deleted)
+        .map((x) => ({ date: x.date, text: x.text || "", by: x.by || "", weather: x.weather || null, onsite: x.onsite || [], photos: (x.photos || []).map((p) => ({ id: p.id, name: p.name })) }))
+        .sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 60);
+    }
+    context.res = json(200, res); return;
+  }
+  if (action === "teikning" && req.method === "GET") {
+    const f = await getFile(String(q.id || ""));
+    if (!isDraw(f.name)) throw new UErr(400, "Ekki teikning");
+    const sc = await readJson(`${DATA}/${f.id}.json`);
+    const d = (sc && sc.d) || {};
+    const notes = {};
+    for (const [, n] of Object.entries(d.notes || {})) if (n && !n.deleted && n.pinId) (notes[n.pinId] = notes[n.pinId] || []).push({ text: n.text || "", by: n.by || "", at: n.createdAt || 0 });
+    const pins = livePins(d).map(([id, p]) => ({ id, n: p.n, x: p.x, y: p.y, page: p.page || 1, title: p.title || "", desc: p.desc || "", status: p.status || "opid", due: p.due || "",
+      wKind: p.wKind || "", wSash: p.wSash || "", malB: p.malB || "", malH: p.malH || "", wOrdB: p.wOrdB || "", wOrdH: p.wOrdH || "", wGroup: p.wGroup || "",
+      photos: (p.photos || []).map((x) => ({ id: x.id, name: x.name || "" })), notes: (notes[id] || []).sort((x, y) => x.at - y.at) })).sort((x, y) => x.n - y.n);
+    context.res = json(200, { id: f.id, name: f.name, mime: f.file.mimeType || "", pdf: /\.pdf$/i.test(f.name), pins, edit: !!a.edit }); return;
+  }
+  if (action === "skra" && req.method === "GET") {
+    const f = await getFile(String(q.id || ""));
+    const thumb = q.thumb === "1" && /^image\//.test(f.file.mimeType || "");
+    const r = await g(`${drive()}/items/${encodeURIComponent(f.id)}` + (thumb ? "/thumbnails/0/medium/content" : "/content"));
+    if (!r.ok) throw new UErr(502, "Gat ekki sótt skrána");
+    const buf = Buffer.from(await r.arrayBuffer());
+    context.res = { status: 200, isRaw: true, body: buf, headers: { "Content-Type": thumb ? "image/jpeg" : f.file.mimeType || "application/octet-stream",
+      "Content-Disposition": (q.dl === "1" ? "attachment" : "inline") + "; filename*=UTF-8''" + encodeURIComponent(f.name), "Cache-Control": "private, max-age=600" } };
+    return;
+  }
+  if (req.method !== "POST") throw new UErr(405, "Óleyfileg aðgerð");
+  if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
+  const fid = String(b.fid || ""), pin = String(b.pin || "");
+  const f = await getFile(fid);
+  if (action === "punktur") {
+    const status = ["opid", "vinnsla", "lokid"].includes(b.status) ? b.status : "";
+    const note = clean(b.note, 1000);
+    if (!status && !note) throw new UErr(400, "Ekkert til að vista");
+    let out = null;
+    await updateJson(`${DATA}/${f.id}.json`, (d) => {
+      const p = d.pins && d.pins[pin];
+      if (!p || p.deleted) throw new UErr(404, "Punkturinn fannst ekki");
+      if (status && status !== p.status) { p.status = status; p.updatedAt = now; p.updatedBy = who; }
+      if (note) { d.notes = d.notes || {}; d.notes[uid()] = { pinId: pin, text: note, by: who, createdAt: now, updatedAt: now }; if (!status) { p.updatedAt = now; } }
+      out = { status: p.status };
+      return d;
+    }, () => { throw new UErr(404, "Teikningin fannst ekki"); });
+    context.res = json(200, { ok: true, ...out }); return;
+  }
+  if (action === "mynd") {
+    const m = String(b.data || "").match(/^data:image\/(jpeg|png);base64,(.+)$/);
+    if (!m) throw new UErr(400, "Mynd vantar");
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > 12 * 1024 * 1024) throw new UErr(413, "Myndin er of stór");
+    let dir = null;
+    const dr = await g(`${drive()}/items/${encodeURIComponent(pid)}:/${encodeURIComponent(PHOTO_DIR)}?$select=id`);
+    if (dr.ok) dir = await dr.json();
+    else {
+      const c = await g(`${drive()}/items/${encodeURIComponent(pid)}/children`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: PHOTO_DIR, folder: {}, "@microsoft.graph.conflictBehavior": "replace" }) });
+      if (!c.ok) throw await gErr(c, "Graph mappa");
+      dir = await c.json();
+    }
+    const sc0 = await readJson(`${DATA}/${f.id}.json`);
+    const p0 = sc0 && sc0.d && sc0.d.pins && sc0.d.pins[pin];
+    if (!p0 || p0.deleted) throw new UErr(404, "Punkturinn fannst ekki");
+    const base = f.name.replace(/\.[^.]+$/, "");
+    const name = `${base} – punktur ${p0.n} – ${new Date(now).toISOString().slice(0, 16).replace("T", " ").replace(":", "")}.${m[1] === "png" ? "png" : "jpg"}`;
+    const up = await g(`${drive()}/items/${dir.id}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=rename`, { method: "PUT", headers: { "Content-Type": "image/" + m[1] }, body: buf });
+    if (!up.ok) throw await gErr(up, "Graph upphal");
+    const it = await up.json();
+    await updateJson(`${DATA}/${f.id}.json`, (d) => {
+      const p = d.pins && d.pins[pin];
+      if (!p || p.deleted) throw new UErr(404, "Punkturinn fannst ekki");
+      p.photos = [...(p.photos || []), { id: it.id, name: it.name, by: who, at: now }];
+      p.updatedAt = now;
+      return d;
+    }, () => { throw new UErr(404, "Teikningin fannst ekki"); });
+    context.res = json(200, { ok: true, photo: { id: it.id, name: it.name } }); return;
+  }
+  throw new UErr(404, "Óþekkt aðgerð");
+}
+
 module.exports = async function (context, req) {
   try {
     const token = String((req.params && req.params.token) || "");
@@ -161,6 +316,8 @@ module.exports = async function (context, req) {
     if (w.active === false) { context.res = json(410, { error: "Aðgangurinn er óvirkur – hafðu samband við verkstjóra" }); return; }
 
     const now = Date.now();
+    const q = req.query || {};
+    if (VERK_ACTIONS.includes(action)) { await verk(context, req, action, q, A, st, w, now); return; }
     const cm = monthKey(now), pm = prevMonth(now);
     const findOpen = async () => {
       for (const m of [cm, pm]) {
@@ -178,7 +335,8 @@ module.exports = async function (context, req) {
       const d = new Date(now); const wd = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); const weekStart = d.getTime() - wd * 864e5;
       const weekMs = mine.filter((e) => e.start >= weekStart).reduce((s, e) => s + worked(e, now), 0);
       context.res = json(200, {
-        worker: { name: w.name, company: w.company || "", gps: needGps(st, w), area: A.key },
+        worker: { name: w.name, company: w.company || "", gps: needGps(st, w), area: A.key, kind: w.kind || "starfsmadur", clock: w.clock !== false },
+        access: await accessList(w, A, projects),
         projects, tasks: tasksOf(st), open: open ? pubEntry(open, now) : null,
         recent: mine.filter((e) => e.end).slice(0, 12).map((e) => pubEntry(e, now)),
         weekMs, now,
