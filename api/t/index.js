@@ -146,7 +146,19 @@ function pubEntry(e, now) {
 }
 
 // ---------------- Verkaðgangur: teikningar, punktar, skjöl, tímalína ----------------
-const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd"];
+const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd", "upp"];
+// Fagmöppur: efsta mappa í verki ákvarðar fag skráar (t.d. Verk/Lagnir/L-101.pdf)
+const FAGS = ["Arkitekt", "Burðarþol", "Lagnir", "Rafmagn", "Loftræsing", "Landslag"];
+const lcs = (x) => String(x || "").trim().toLowerCase();
+const FAG_LC = new Set(FAGS.map(lcs));
+const fagList = (a) => (Array.isArray(a && a.fag) ? a.fag.map(String).filter(Boolean) : []);
+// Má notandinn sjá skrá í þessari efstu möppu? Fagmöppur sjást aðeins þeim sem hafa það fag; aðrar möppur sjá allir.
+function fagOk(a, top) {
+  const L = fagList(a); if (!L.length) return true;
+  const t = lcs(top); if (!t || !FAG_LC.has(t)) return true;
+  return L.map(lcs).includes(t);
+}
+const REV = (i) => (i < 26 ? String.fromCharCode(65 + i) : "R" + (i + 1));
 const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir"];
 const PHOTO_DIR = "Myndir punkta";
 const isDraw = (n) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n || "");
@@ -163,7 +175,7 @@ async function accessList(w, A, projects) {
     let name = names.get(id);
     if (!name) { const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name`); if (!r.ok) continue; name = (await r.json()).name; }
     const s = stages[id] && STAGES[stages[id].s] ? STAGES[stages[id].s] : "";
-    out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl });
+    out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl, up: !!acc[id].up, fag: fagList(acc[id]) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "is"));
 }
@@ -177,6 +189,17 @@ async function inProject(item, pid) {
   }
   return false;
 }
+// Skilar nafni efstu möppu skráar innan verksins ("" ef hún er beint í verkinu), eða null ef skráin er utan verksins.
+async function relTop(item, pid) {
+  let p = item.parentReference && item.parentReference.id, last = "";
+  for (let i = 0; i < 8 && p; i++) {
+    if (p === pid) return last;
+    const r = await g(`${drive()}/items/${encodeURIComponent(p)}?$select=id,name,parentReference`);
+    if (!r.ok) return null;
+    const j = await r.json(); last = j.name; p = j.parentReference && j.parentReference.id;
+  }
+  return null;
+}
 async function listTree(id, depth, out, rel) {
   const r = await g(`${drive()}/items/${encodeURIComponent(id)}/children?$select=id,name,file,folder,size,lastModifiedDateTime&$top=500`);
   if (!r.ok) return;
@@ -185,6 +208,70 @@ async function listTree(id, depth, out, rel) {
     if (i.folder) { if (HIDE_DIRS.includes(i.name) || i.name.startsWith(".") || depth >= 3) continue; await listTree(i.id, depth + 1, out, rel ? rel + " / " + i.name : i.name); }
     else if (i.file) out.push({ id: i.id, name: i.name, size: i.size || 0, mime: i.file.mimeType || "", folder: rel || "", mod: i.lastModifiedDateTime });
   }
+}
+// Hönnuður hleður upp teikningu. Sama heiti í sömu fagmöppu = ný útgáfa (SharePoint geymir eldri útgáfur).
+async function upload(context, b, a, pid, who, now, getFile) {
+  if (!a.up) throw new UErr(403, "Þú hefur ekki heimild til að hlaða upp skjölum í þetta verk");
+  const m = String(b.data || "").match(/^data:([\w.+-]+\/[\w.+-]+)?;base64,(.+)$/);
+  if (!m) throw new UErr(400, "Skrá vantar");
+  const buf = Buffer.from(m[2], "base64");
+  if (buf.length > 40 * 1024 * 1024) throw new UErr(413, "Skráin er of stór (hámark 40 MB)");
+  const mime = m[1] || "application/octet-stream", note = clean(b.note, 300);
+  let target = null;
+  if (b.replace) {
+    target = await getFile(String(b.replace));
+  } else {
+    const name = clean(b.name, 180).replace(/["*:<>?/\\|]/g, "-").replace(/^\.+/, "");
+    if (!name || !/\.[a-z0-9]{2,5}$/i.test(name)) throw new UErr(400, "Skráarheiti vantar");
+    const fag = clean(b.fag, 60);
+    const allowed = fagList(a).length ? fagList(a) : FAGS;
+    const folder = fag ? allowed.find((x) => lcs(x) === lcs(fag)) : "";
+    if (fag && !folder) throw new UErr(403, "Þú mátt ekki hlaða upp í þessa möppu");
+    if (!fag && fagList(a).length) throw new UErr(400, "Veldu fagmöppu");
+    let dirId = pid;
+    if (folder) {
+      const dr = await g(`${drive()}/items/${encodeURIComponent(pid)}:/${encodeURIComponent(folder)}?$select=id,folder`);
+      if (dr.ok) dirId = (await dr.json()).id;
+      else {
+        const c = await g(`${drive()}/items/${encodeURIComponent(pid)}/children`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: folder, folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) });
+        if (c.ok) dirId = (await c.json()).id;
+        else { const d2 = await g(`${drive()}/items/${encodeURIComponent(pid)}:/${encodeURIComponent(folder)}?$select=id`); if (!d2.ok) throw await gErr(c, "Graph mappa"); dirId = (await d2.json()).id; }
+      }
+    }
+    const ex = await g(`${drive()}/items/${encodeURIComponent(dirId)}:/${encodeURIComponent(name)}?$select=id,name,file,lastModifiedDateTime,parentReference`);
+    if (ex.ok) { const j = await ex.json(); if (j.file) target = await getFile(j.id); }
+    if (!target) {
+      const up = await g(`${drive()}/items/${encodeURIComponent(dirId)}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=fail`, { method: "PUT", headers: { "Content-Type": mime }, body: buf });
+      if (!up.ok) throw await gErr(up, "Graph upphal");
+      const it = await up.json();
+      await revLog(it, null, who, note || "Fyrsta útgáfa", now, buf.length);
+      context.res = json(200, { ok: true, id: it.id, name: it.name, rev: "A", ny: true }); return;
+    }
+  }
+  const prevMod = target.lastModifiedDateTime ? Date.parse(target.lastModifiedDateTime) : 0;
+  const up = await g(`${drive()}/items/${encodeURIComponent(target.id)}/content`, { method: "PUT", headers: { "Content-Type": mime }, body: buf });
+  if (!up.ok) throw await gErr(up, "Graph upphal");
+  const it = await up.json();
+  const v = await revLog(it, prevMod, who, note, now, buf.length);
+  context.res = json(200, { ok: true, id: it.id, name: it.name, rev: v, ny: false });
+}
+// Skráir útgáfu í punktaskrá teikningarinnar og biður um yfirferð punkta.
+async function revLog(it, prevMod, who, note, now, size) {
+  const rel = `${DATA}/${it.id}.json`;
+  const path = ((it.parentReference && it.parentReference.path) || "").replace(/^.*?root:/, "");
+  let v = "A";
+  const fn = (d) => {
+    d.rev = d.rev && Array.isArray(d.rev.log) ? d.rev : { log: [] };
+    if (prevMod != null && !d.rev.log.length) d.rev.log.push({ v: "A", at: prevMod || now, by: "", note: "Upphafleg útgáfa" });
+    v = REV(d.rev.log.length);
+    d.rev.log.push({ v, at: now, by: who, note: note || "", size });
+    if (prevMod != null && Object.values(d.pins || {}).some((p) => p && !p.deleted)) d.revCheck = { v, at: now, by: who };
+    d.updatedAt = now;
+    return d;
+  };
+  const init = () => ({ v: 1, fileId: it.id, name: it.name, path: (path ? decodeURIComponent(path) : "") + "/" + it.name, folderId: it.parentReference && it.parentReference.id, pins: {}, notes: {} });
+  await updateJson(rel, fn, init);
+  return v;
 }
 const livePins = (d) => Object.entries((d && d.pins) || {}).filter(([, p]) => p && !p.deleted);
 async function verk(context, req, action, q, A, st, w, now) {
@@ -197,21 +284,30 @@ async function verk(context, req, action, q, A, st, w, now) {
   const proj = await pr.json();
   const who = w.name + (w.company ? " (" + w.company + ")" : "");
   const getFile = async (id) => {
-    const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,file,size,parentReference`);
+    const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name,file,size,parentReference,lastModifiedDateTime`);
     if (!r.ok) throw new UErr(404, "Skráin fannst ekki");
     const f = await r.json();
-    if (!f.file || !(await inProject(f, pid))) throw new UErr(403, "Þú hefur ekki aðgang að þessari skrá");
+    const top = f.file ? await relTop(f, pid) : null;
+    if (!f.file || top === null || !fagOk(a, top)) throw new UErr(403, "Þú hefur ekki aðgang að þessari skrá");
+    f.top = top;
     return f;
   };
   if (action === "verk" && req.method === "GET") {
-    const files = []; await listTree(pid, 0, files, "");
+    const all = []; await listTree(pid, 0, all, "");
+    const files = all.filter((x) => fagOk(a, x.folder.split(" / ")[0]));
     const drawings = [];
     for (const f of files.filter((x) => isDraw(x.name))) {
-      let pins = 0, open = 0;
-      try { const sc = await readJson(`${DATA}/${f.id}.json`); for (const [, p] of livePins(sc && sc.d)) { pins++; if (p.status !== "lokid") open++; } } catch (e) {}
-      drawings.push({ ...f, pins, open });
+      let pins = 0, open = 0, rev = null;
+      try {
+        const sc = await readJson(`${DATA}/${f.id}.json`); for (const [, p] of livePins(sc && sc.d)) { pins++; if (p.status !== "lokid") open++; }
+        const lg = sc && sc.d && sc.d.rev && Array.isArray(sc.d.rev.log) ? sc.d.rev.log : [];
+        if (lg.length) { const l = lg[lg.length - 1]; rev = { v: l.v, at: l.at, by: l.by || "", note: l.note || "", n: lg.length }; }
+      } catch (e) {}
+      const top = f.folder.split(" / ")[0];
+      drawings.push({ ...f, pins, open, rev, fag: FAG_LC.has(lcs(top)) ? top : "" });
     }
-    const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl }, drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
+    const fl = fagList(a);
+    const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl, up: !!a.up, fag: fl }, upFolders: a.up ? (fl.length ? fl : FAGS) : [], drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
     if (a.docs) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
     let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
     const sg = tl && tl.d && tl.d.stages && tl.d.stages[pid];
@@ -249,6 +345,7 @@ async function verk(context, req, action, q, A, st, w, now) {
     return;
   }
   if (req.method !== "POST") throw new UErr(405, "Óleyfileg aðgerð");
+  if (action === "upp") { await upload(context, b, a, pid, who, now, getFile); return; }
   if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
   const fid = String(b.fid || ""), pin = String(b.pin || "");
   const f = await getFile(fid);
