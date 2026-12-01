@@ -102,6 +102,23 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .tbar .btn{padding:9px 14px}
 .tchip{display:inline-block;border-radius:999px;padding:0 7px;font-size:12px;font-weight:700;background:#f3f4f6;color:#6b7280;text-decoration:none;white-space:nowrap}
 .tchip.ok{background:#dcfce7;color:#15803d}.tchip.warn{background:#fef3c7;color:#b45309}
+.dtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px}
+.dtile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;cursor:pointer}
+.dtile b{display:block;font-size:26px;line-height:1.1}.dtile span{font-size:12px;color:var(--mut)}.dtile.bad b{color:#d23a3f}
+.dpad{padding:12px 14px}.dmut{color:var(--mut);font-size:14px}.dlink{color:var(--acc);font-weight:600;cursor:pointer;font-size:14px;white-space:nowrap}
+.dwarn{padding:12px 14px;margin:12px 0 0;background:#fffbeb;border-color:#f59e0b;cursor:pointer;font-size:14px}
+.dbe{padding:12px 14px;margin-bottom:12px;cursor:pointer}.dbh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.dbp{font-size:13px;color:var(--mut);margin-bottom:4px}.dbt{white-space:pre-wrap;font-size:15px}.dbf{font-size:12px;color:var(--mut);margin-top:6px}
+#dbox textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical;margin-top:4px}
+.esn{padding:6px 10px;font-size:13px;flex:none}
+#doc{position:fixed;inset:0;z-index:60;background:#e9eaee;overflow:auto;padding:0 0 40px}
+.docbar{position:sticky;top:0;display:flex;gap:10px;justify-content:center;padding:10px;background:#e9eaee;z-index:1}
+.dsheet{background:#fff;max-width:800px;margin:0 auto;padding:36px 40px;box-shadow:0 2px 12px #0002;color:#111;font-size:14px}
+.dhead{display:flex;align-items:center;gap:12px;border-bottom:3px solid #fbba2f;padding-bottom:14px;margin-bottom:16px}.dhead img{width:52px;height:52px;border-radius:10px}.dhead b{display:block;font-size:20px}.dhead span{color:#666;font-size:13px}.dmeta{margin-left:auto;text-align:right}.dmeta b{font-size:18px;letter-spacing:.06em}
+.dinfo{border-collapse:collapse;margin-bottom:16px}.dinfo td{padding:3px 14px 3px 0}.dinfo td:first-child{color:#666}
+.dtab{width:100%;border-collapse:collapse}.dtab th{text-align:left;font-size:12px;color:#666;border-bottom:2px solid #222;padding:6px 4px}.dtab td{border-bottom:1px solid #ddd;padding:7px 4px}.dtab tfoot td{border-bottom:0}.dtab td:nth-child(n+3){white-space:nowrap}.dtab .r{text-align:right}.dtot td{font-weight:800;font-size:16px;border-top:2px solid #222!important}
+.dcu{background:#fff3c4;border-radius:6px;padding:0 5px;font-size:11px}.dnote{background:#f6f6f4;padding:10px 12px;border-radius:8px}.dsmall{font-size:12px;color:#666}.dimg{width:100%;border:1px solid #ddd;margin-top:6px}
+@media print{body.printing>*:not(#doc){display:none!important}body.printing #doc{position:static;overflow:visible;background:#fff;padding:0}.noprint{display:none!important}.dsheet{box-shadow:none;max-width:none;padding:0}}
+@media(max-width:600px){.dsheet{padding:20px 16px}.dtiles{gap:6px}.dtile b{font-size:22px}}
 .pin.sel::before{box-shadow:0 0 0 4px #ffffffcc,0 0 0 7px var(--c)}
 .vbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;z-index:3;background:#1c2330ee;padding:6px;border-radius:16px;box-shadow:0 6px 20px #0004}
 .vbar button{background:transparent;color:#fff;border:0;border-radius:11px;padding:10px 14px;font-weight:600;white-space:nowrap}
@@ -465,7 +482,7 @@ async function useDrive(base,name){
 /* ---------------- möppur ---------------- */
 let trail=[],view='folder',folderTab='skjol',filt={st:'open',q:'',cat:'',co:''},filtCat='',items=[],curSheet=null;
 const isDrawing=i=>i.file&&(/^image\//.test(i.file.mimeType||'')||/pdf/.test(i.file.mimeType||'')||/\.(pdf|png|jpe?g|webp|gif|heic)$/i.test(i.name));
-const hidden=i=>i.name===DATA_DIR||i.name===PHOTO_DIR||i.name.startsWith('.');
+const hidden=i=>i.name===DATA_DIR||i.name===PHOTO_DIR||i.name==='Dagbók myndir'||i.name.startsWith('.');
 const curFolder=()=>trail[trail.length-1];
 async function openFolder(idx,item){
   closePanel();view='folder';addMode=false;moveMode=null;curSheet=null;
@@ -488,6 +505,8 @@ function renderFolder(reset){
   const others=items.filter(i=>i.file&&!isDrawing(i)&&!hidden(i));
   let h=`<div class="wrap">`;
   if(isRoot){
+    h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],['punktar','Opnir punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+    if(rootTab==='idag'||rootTab==='punktar'){h+=rootTab==='idag'?dashHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
     h+=`<h2>Verkefni</h2><div class="drive">☁️ ${esc(cfg.driveName)} › ${esc(CONFIG.rootFolder)}</div>`;
     h+=subs.length?`<div class="card rows">${subs.map(s=>`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${s.folder.childCount} atriði · breytt ${fmt(Date.parse(s.lastModifiedDateTime))}</small></div><span class="chev">›</span></div>`).join('')}</div>`
       :`<div class="empty"><b>Engin verkefni enn</b>Stofnaðu verkefni – það verður að möppu í ${esc(cfg.driveName)}.</div>`;
@@ -495,8 +514,11 @@ function renderFolder(reset){
     return v.innerHTML=h+'</div>';
   }
   h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>
-  <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button></div>`;
-  if(folderTab==='skjol'){
+  <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button>${trail.length===2?`<button data-tab="dagbok" class="${folderTab==='dagbok'?'on':''}">Dagbók</button><button data-tab="efni" class="${folderTab==='efni'?'on':''}">Efni</button>`:''}</div>`;
+  if(trail.length!==2&&(folderTab==='dagbok'||folderTab==='efni'))folderTab='skjol';
+  if(folderTab==='dagbok')h+=dagbokHTML(f);
+  else if(folderTab==='efni')h+=efniHTML(f);
+  else if(folderTab==='skjol'){
     h+=`<h3>Möppur</h3><div class="card rows">${subs.map(s=>`<div class="row" data-folder="${esc(s.id)}"><div class="ico">📁</div><div class="grow"><b>${esc(s.name)}</b><small>${s.folder.childCount} atriði</small></div><span class="chev">›</span></div>`).join('')}<div class="addrow" data-act="newfolder">＋ Ný mappa</div></div>
     <h3>Teikningar og myndir</h3>`;
     h+=drawingsHTML(draws);
@@ -506,7 +528,7 @@ function renderFolder(reset){
     if(!allScAt){h+='<div class="empty"><span class="spin"></span><br>Sæki punkta…</div>';loadAllSc().then(()=>{if(view==='folder'&&folderTab==='punktar')renderFolder(false)}).catch(safe(e=>{throw e}))}
     else{const pins=[];for(const[fid,rec]of SC)if((rec.d.path||'').startsWith(base))for(const[pid,p]of livePins(rec.d))pins.push({fid,pid,p,name:rec.d.name,cat:rec.d.category||''});h+=pinListHTML(pins,true)}
   }
-  v.innerHTML=h+'</div>';v.scrollTop=sc;
+  v.innerHTML=h+'</div>';v.scrollTop=sc;fillDThumbs();
   if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}
 }
 const PEOPLE_ID='notendur',NOCO='Án fyrirtækis';
@@ -627,7 +649,7 @@ $('#view').addEventListener('click',safe(async e=>{
   if(el=t.closest('[data-pco]')){filt.co=el.dataset.pco;return renderFolder(false)}
   if(el=t.closest('[data-person]'))return editPerson(el.dataset.person);
   if(el=t.closest('[data-sheet]'))return openSheet(items.find(i=>i.id===el.dataset.sheet));
-  if(el=t.closest('[data-tab]')){folderTab=el.dataset.tab;if(folderTab==='punktar')allScAt=0;return renderFolder(true)}
+  if(el=t.closest('[data-tab]')){folderTab=el.dataset.tab;if(folderTab==='punktar')allScAt=0;if(folderTab==='dagbok'||folderTab==='efni')loadProj(folderTab,curFolder().id,true);return renderFolder(true)}
   if(el=t.closest('[data-filt]')){filt.st=el.dataset.filt;return renderFolder(false)}
   if(el=t.closest('[data-pinrow]')){const it=await gj(`${D()}/items/${el.dataset.fid}`);const p=SC.get(el.dataset.fid).d.pins[el.dataset.pinrow];return openSheet(it,p&&p.page,el.dataset.pinrow)}
   if(el=t.closest('[data-act]')){const a=el.dataset.act;if(a==='newfolder')newFolder();if(a==='upload')pickSheets();if(a==='newperson')editPerson(null)}
@@ -916,12 +938,200 @@ $('#pbody').addEventListener('click',safe(async e=>{
   if(a==='cal'){flushFields();return calibrate()}
   if(a==='malcopy')return malCopy();
   if(a==='malimg')return exportDims();
+  if(a==='maltilbod')return makeQuote();
   if(a==='move'){flushFields();moveMode=id;addMode=false;$('#panel').classList.remove('open');updateVbar();return}
   if(a==='del'){const p=SC.get(curSheet.id).d.pins[id];const ok=await ask({title:`Eyða punkti ${p.n}?`,text:'Punkturinn og athugasemdir hans hverfa. Myndir verða áfram í OneDrive.',ok:'Eyða',danger:true});if(!ok)return;closePanel();editPin(id,{deleted:true})}
 }));
 $('#pbody').addEventListener('keydown',e=>{if(e.target.id==='p-note'&&e.key==='Enter'&&(e.metaKey||e.ctrlKey)){e.preventDefault();document.querySelector('[data-pa="send"]').click()}});
 addEventListener('resize',()=>{if(view==='sheet'&&vw&&!openPinId)fit()});
 addEventListener('beforeunload',e=>{if([...SC.values()].some(r=>r.dirty||r.saving)){flushAll();e.preventDefault();e.returnValue=''}});
+
+/* ---------------- forsíða, dagbók, efni og tilboð ---------------- */
+const DIARY_PHOTOS='Dagbók myndir';
+let rootTab=ls.get('vp_roottab')||'idag',tLoadedAt=0,dashLoading=false;
+const projCache=new Map(),projLoading=new Set();
+const xDL=['sunnudagur','mánudagur','þriðjudagur','miðvikudagur','fimmtudagur','föstudagur','laugardagur'];
+const dayLongIs=t=>{const d=new Date(t);return`${xDL[d.getDay()]} ${d.getDate()}. ${tML[d.getMonth()]}`};
+const isoDay=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
+function fmtDue(s){const today=isoDay(Date.now()),tom=isoDay(Date.now()+864e5);if(s===today)return'í dag';if(s===tom)return'á morgun';const d=new Date(s+'T12:00:00');return`${d.getDate()}. ${tML[d.getMonth()].slice(0,3)}.`}
+function projOf(path){const k='/'+CONFIG.rootFolder+'/';const i=(path||'').indexOf(k);return i<0?'':(path.slice(i+k.length).split('/')[0]||'')}
+const kr=n=>String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' kr';
+const dec2=n=>(Math.round(n*100)/100).toFixed(2).replace('.',',');
+/* almenn JSON-geymsla í _gogn/<mappa>/<skrá> með eTag-vörn */
+const jDirs=new Map();
+async function jDir(dn){const k=gogn.id+'/'+dn;if(!jDirs.has(k))jDirs.set(k,ensureDir(gogn.id,dn).catch(e=>{jDirs.delete(k);throw e}));return jDirs.get(k)}
+async function jRead(dn,name){const dir=await jDir(dn);let it=null;try{it=await gj(`${D()}/items/${dir.id}:/${P(name)}`)}catch(e){if(e.status===404)return null;throw e}const r=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});let d={};try{d=await r.json()}catch(e){}return{d,eTag:it.eTag}}
+async function jUpdate(dn,name,fn,init){const dir=await jDir(dn);for(let a=0;a<6;a++){const cur=await jRead(dn,name);const next=fn(cur?cur.d:init());const r=await g(`${D()}/items/${dir.id}:/${P(name)}:/content`,{method:'PUT',headers:{'Content-Type':'application/json',...(cur?{'If-Match':cur.eTag}:{'If-None-Match':'*'})},body:JSON.stringify(next)});if(r.ok)return next;if(r.status===401)throw new AuthErr();if(![409,412].includes(r.status))throw new Error('Vistun mistókst ('+r.status+')');await sleep(300+Math.random()*400)}throw new Error('Vistun mistókst – reyndu aftur')}
+function loadProj(kind,fid,force){const k=kind+':'+fid;if(projLoading.has(k)||(!force&&projCache.has(k)))return;projLoading.add(k);
+  jRead(kind,fid+'.json').then(r=>{projCache.set(k,(r&&r.d)||{v:1});projLoading.delete(k);if(view==='folder'&&curFolder().id===fid&&folderTab===kind)renderFolder(false)}).catch(e=>{projLoading.delete(k);if(e instanceof AuthErr)return needLogin();toast(e.message||'Villa',4000)})}
+async function projUpdate(kind,fid,fn){const d=await jUpdate(kind,fid+'.json',fn,()=>({v:1}));projCache.set(kind+':'+fid,d);if(view==='folder'&&curFolder().id===fid)renderFolder(false);return d}
+function fillDThumbs(){document.querySelectorAll('[data-dphoto]:not([data-ok])').forEach(async el=>{el.dataset.ok=1;const u=await thumbUrl(el.dataset.dphoto);if(u)el.style.backgroundImage=`url('${u}')`})}
+
+/* ---- forsíða „Í dag“ ---- */
+function dashLoad(force){
+  if(dashLoading)return;const need=[];
+  if(force||!allScAt)need.push(loadAllSc());
+  if(force||!tLoadedAt||Date.now()-tLoadedAt>60000)need.push(tLoad().then(()=>{tLoadedAt=Date.now()}));
+  if(!need.length)return;dashLoading=true;
+  Promise.all(need.map(p=>p.catch(e=>{if(e instanceof AuthErr)throw e;console.error(e)}))).then(()=>{dashLoading=false;if(view==='folder'&&trail.length===1&&rootTab==='idag')renderFolder(false)}).catch(e=>{dashLoading=false;if(e instanceof AuthErr)needLogin()});
+}
+function dashHTML(){
+  dashLoad(false);
+  if(!allScAt&&!tLoadedAt)return'<div class="empty"><span class="spin"></span><br>Sæki yfirlit dagsins…</div>';
+  const now=Date.now(),today=isoDay(now),soon=isoDay(now+3*864e5);
+  const open=tLoadedAt?tAll().filter(e=>!e.end).sort((a,b)=>a.start-b.start):[];
+  const cust=[],due=[];
+  for(const[fid,rec]of SC){if(fid===PEOPLE_ID||!rec||!rec.d)continue;for(const s of rec.d.custSvor||[])if(s.at>now-7*864e5)cust.push({fid,rec,s});for(const[pid,p]of livePins(rec.d))if(p.due&&p.status!=='lokid'&&p.due<=soon)due.push({fid,pid,p,rec})}
+  cust.sort((a,b)=>b.s.at-a.s.at);due.sort((a,b)=>a.p.due.localeCompare(b.p.due));
+  const late=due.filter(x=>x.p.due<today).length,forgot=open.filter(e=>now-e.start>10*36e5);
+  const hi=new Date().getHours(),greet=hi<11?'Góðan daginn':hi<18?'Góðan dag':'Gott kvöld';
+  let h=`<h2 style="margin-bottom:2px">${greet}${me.name?', '+esc(me.name.split(' ')[0]):''}</h2><div class="drive">${esc(dayLongIs(now))}</div>
+  <div class="dtiles"><div class="dtile" data-dact="timar"><b>${tLoadedAt?open.length:'…'}</b><span>í vinnu núna</span></div><div class="dtile${late?' bad':''}" data-rtab="punktar"><b>${late}</b><span>punktar yfir gjalddaga</span></div><div class="dtile" data-dact="svor"><b>${cust.length}</b><span>svör viðskiptavina, 7 dagar</span></div></div>`;
+  if(forgot.length)h+=`<div class="card dwarn" data-dact="timar"><b>⚠ ${forgot.length===1?esc(forgot[0].wname)+' hefur':forgot.length+' manns hafa'} verið skráð inn í meira en 10 klst.</b><br>Gleymdist að stimpla út? Opnaðu tímaskráninguna til að laga það.</div>`;
+  h+=`<h3>Í vinnu núna</h3>`+(open.length?`<div class="card rows">${open.map(e=>`<div class="row" data-dact="timar"><div class="avatar" style="background:#e8641b">${esc(initials(e.wname))}</div><div class="grow"><b>${esc(e.wname)}</b><small>${esc(e.pname)}${e.task?' · '+esc(e.task):''} · síðan kl. ${tHM(e.start)}${now-e.start>10*36e5?' · ⚠ gleymdist að stimpla út?':''}</small></div><b>${tH(tWorked(e,now))} klst</b></div>`).join('')}</div>`
+    :`<div class="card dpad"><span class="dmut">${tLoadedAt?(Object.values(tSt.workers||{}).some(w=>!w.deleted)?'Enginn skráður inn eins og er.':'Engir starfsmenn í tímaskráningu enn.'):'Sæki…'}</span> <a class="dlink" data-dact="timar">Opna tímaskráningu ›</a></div>`);
+  h+=`<h3 id="dsvor">Nýtt frá viðskiptavinum</h3>`+(cust.length?`<div class="card rows">${cust.slice(0,8).map(({fid,rec,s})=>`<div class="row" data-dsheet="${esc(fid)}"><div class="ico">⇄</div><div class="grow"><b>${esc(s.nafn)}${s.fyrirtaeki?' · '+esc(s.fyrirtaeki):''}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')} · ${s.gluggar&&s.gluggar.length?esc(s.gluggar.length+(s.gluggar.length===1?' gluggi: ':' gluggar: ')+s.gluggar.join(', ')):'engir gluggar merktir'} · ${fmt(s.at)}</small>${s.athugasemd?`<small style="display:block">„${esc(s.athugasemd.slice(0,140))}“</small>`:''}</div><span class="chev">›</span></div>`).join('')}</div>`
+    :`<div class="card dpad"><span class="dmut">Engin ný svör síðustu 7 daga.</span></div>`);
+  h+=`<h3>Á gjalddaga næstu daga</h3>`+(due.length?`<div class="card rows">${due.slice(0,15).map(({fid,pid,p,rec})=>{const st=ST[p.status]||ST.opid,lt=p.due<today;return`<div class="row" data-pinrow="${esc(pid)}" data-fid="${esc(fid)}"><span class="pnum" style="background:${st.c}">${p.n}</span><div class="grow"><b>${esc(p.title||'Ónefndur punktur')}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')}${assigneeLabel(p)?' · 👷 '+esc(assigneeLabel(p)):''}</small></div><span class="tchip${lt?' warn':''}">${lt?'⚠ ':''}${esc(fmtDue(p.due))}</span></div>`}).join('')}${due.length>15?`<div class="addrow" data-rtab="punktar">Sjá alla ${due.length} ›</div>`:''}</div>`
+    :`<div class="card dpad"><span class="dmut">Engir opnir punktar á gjalddaga næstu 3 daga.</span></div>`);
+  return h;
+}
+function rootPinsHTML(){
+  if(!allScAt){loadAllSc().then(()=>{if(view==='folder'&&trail.length===1&&rootTab==='punktar')renderFolder(false)}).catch(safe(e=>{throw e}));return'<div class="empty"><span class="spin"></span><br>Sæki punkta úr öllum verkefnum…</div>'}
+  const pins=[];for(const[fid,rec]of SC)if(fid!==PEOPLE_ID&&rec&&rec.d&&rec.d.name)for(const[pid,p]of livePins(rec.d))pins.push({fid,pid,p,name:(projOf(rec.d.path)?projOf(rec.d.path)+' › ':'')+rec.d.name,cat:rec.d.category||''});
+  return pinListHTML(pins,true);
+}
+
+/* ---- dagbók verkefnis ---- */
+const WX={0:['☀️','Heiðskírt'],1:['🌤','Léttskýjað'],2:['⛅','Hálfskýjað'],3:['☁️','Skýjað'],45:['🌫','Þoka'],48:['🌫','Þoka'],51:['🌦','Súld'],53:['🌦','Súld'],55:['🌦','Súld'],56:['🌧','Frostúði'],57:['🌧','Frostúði'],61:['🌧','Rigning'],63:['🌧','Rigning'],65:['🌧','Mikil rigning'],66:['🌧','Slydda'],67:['🌧','Slydda'],71:['🌨','Snjókoma'],73:['🌨','Snjókoma'],75:['❄️','Mikil snjókoma'],77:['🌨','Snjókorn'],80:['🌦','Skúrir'],81:['🌧','Skúrir'],82:['⛈','Miklar skúrir'],85:['🌨','Éljagangur'],86:['🌨','Él'],95:['⛈','Þrumuveður'],96:['⛈','Þrumuveður'],99:['⛈','Þrumuveður']};
+const wxText=w=>{if(!w)return'';const x=WX[w.code]||['🌡',''];return`${x[0]} ${x[1]}${x[1]?', ':''}${Math.round(w.t)}°C · ${Math.round(w.wind)} m/s`};
+async function fetchWeather(lat,lng){const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,wind_speed_10m,weather_code&wind_speed_unit=ms&timezone=auto`);if(!r.ok)throw new Error('veður');const j=await r.json();const c=j.current||{};return{t:c.temperature_2m,wind:c.wind_speed_10m,code:c.weather_code}}
+const devLoc=()=>new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(x=>res({lat:x.coords.latitude,lng:x.coords.longitude}),()=>res(null),{enableHighAccuracy:false,timeout:10000,maximumAge:600000}):res(null));
+function onsiteFor(fid,day){if(!tLoadedAt)return[];const s=new Set(),d0=Date.parse(day+'T00:00:00'),d1=d0+864e5,now=Date.now();for(const e of tAll())if(e.pid===fid&&e.start<d1&&(e.end||now)>d0)s.add(e.wname);return[...s].sort((a,b)=>a.localeCompare(b,'is'))}
+function dagbokHTML(f){
+  const d=projCache.get('dagbok:'+f.id);if(!d){loadProj('dagbok',f.id);return'<div class="empty"><span class="spin"></span><br>Sæki dagbók…</div>'}
+  const L=Object.values(d.entries||{}).filter(e=>!e.deleted).sort((a,b)=>b.date.localeCompare(a.date)||b.createdAt-a.createdAt);
+  let h=`<div class="tbar"><button class="btn" data-dact="dnew">＋ Ný dagbókarfærsla</button></div>`;
+  if(!L.length)return h+'<div class="empty"><b>Engar færslur enn</b>Skráðu hvað var gert, veður, mannskap og myndir – dagbókin vistast með verkefninu.</div>';
+  return h+L.map(e=>`<div class="card dbe" data-dentry="${esc(e.id)}"><div class="dbh"><b>${esc(dayLongIs(Date.parse(e.date+'T12:00:00')))}</b>${e.weather?`<span class="tchip">${esc(wxText(e.weather))}</span>`:''}</div>${e.onsite&&e.onsite.length?`<div class="dbp">👷 ${esc(e.onsite.join(', '))}</div>`:''}${e.text?`<div class="dbt">${esc(e.text)}</div>`:''}${(e.photos||[]).length?`<div class="photos" style="margin-top:8px">${e.photos.map(p=>`<div class="ph1" data-dphoto="${esc(p.id)}"></div>`).join('')}</div>`:''}<div class="dbf">${esc(e.by||'')}${e.updatedAt&&e.updatedAt!==e.createdAt?' · breytt':''}</div></div>`).join('');
+}
+async function dagbokEdit(id){
+  const f=curFolder(),d=projCache.get('dagbok:'+f.id)||{},e=id?(d.entries||{})[id]:null,fid=f.id;
+  if(!tLoadedAt)tLoad().then(()=>{tLoadedAt=Date.now();upd()}).catch(()=>{});
+  const files=[];let wx=e?e.weather||null:null,wxState=e?'':'load';
+  const dlg=$('#dlg'),b=$('#dbox');
+  b.innerHTML=`<h4>${e?'Breyta dagbókarfærslu':'Ný dagbókarfærsla'}</h4><p>${esc(f.name)}</p>
+  <label class="fl">Dagsetning<input type="date" id="db-date" value="${esc(e?e.date:isoDay(Date.now()))}"></label>
+  <label class="fl">Hvað var gert?<textarea id="db-text" rows="6" placeholder="t.d. Skipt um glugga G3–G5 á austurhlið, þéttað og frágengið að innan.">${esc(e?e.text||'':'')}</textarea></label>
+  <div class="fl">Veður</div><div id="db-wx" class="dmut" style="margin-bottom:10px"></div>
+  <div class="fl">Á staðnum (úr tímaskráningu)</div><div id="db-on" class="dmut" style="margin-bottom:10px"></div>
+  <div class="fl">Myndir</div><div class="photos" id="db-ph"></div>
+  <div class="dbtns"><button class="btn ghost" data-db="x">Hætta við</button><button class="btn" data-db="ok">Vista</button></div>`;
+  let inp=$('#dbPhotoIn');if(!inp){inp=document.createElement('input');inp.type='file';inp.accept='image/*';inp.multiple=true;inp.hidden=true;inp.id='dbPhotoIn';document.body.appendChild(inp)}
+  function upd(){
+    const day=$('#db-date')&&$('#db-date').value;if(!day)return;
+    const on=onsiteFor(fid,day);const el=$('#db-on');if(el)el.textContent=on.length?on.join(', '):tLoadedAt?'Enginn skráður á verkefnið þennan dag':'Sæki…';
+    const w=$('#db-wx');if(w)w.innerHTML=wx?esc(wxText(wx))+(e&&e.weather===wx?'':' <span style="font-size:12px">(núna)</span>'):wxState==='load'?'Sæki veður…':day!==isoDay(Date.now())?'Veður er aðeins sótt fyrir daginn í dag':'Veður fannst ekki (engin staðsetning)';
+    const ph=$('#db-ph');if(ph){ph.innerHTML=(e?e.photos||[]:[]).map(p=>`<div class="ph1" data-dphoto="${esc(p.id)}"></div>`).join('')+files.map((x,i)=>`<div class="ph1" style="background-image:url('${x.url}')" data-dnew="${i}"></div>`).join('')+`<button class="addp" data-db="photo">📷</button>`;fillDThumbs()}
+  }
+  async function getWx(){const day=$('#db-date').value;if(day!==isoDay(Date.now())){wxState='';return upd()}wxState='load';upd();
+    try{const s=(tSt.projects||{})[fid];const loc=s&&s.lat!=null?{lat:s.lat,lng:s.lng}:await devLoc();if(!loc){wxState='';return upd()}wx=await fetchWeather(loc.lat,loc.lng)}catch(x){}wxState='';upd()}
+  dlg.classList.add('open');upd();if(!e||!e.weather)getWx();
+  $('#db-date').onchange=()=>{if(!e||!e.weather){wx=null;getWx()}else upd()};
+  inp.onchange=async()=>{for(const fl of[...inp.files]){const blob=await shrink(fl,2000);files.push({blob,url:URL.createObjectURL(blob)})}inp.value='';upd()};
+  return new Promise(res=>{
+    const done=v=>{dlg.classList.remove('open');dlg.onclick=null;res(v)};
+    dlg.onclick=safe(async ev=>{if(ev.target===dlg)return done(null);const t=ev.target.closest('[data-db]');if(!t)return;const a=t.dataset.db;
+      if(a==='x')return done(null);
+      if(a==='photo'){inp.click();return}
+      if(a==='ok'){const date=$('#db-date').value,text=$('#db-text').value.trim();if(!date)return toast('Veldu dagsetningu');if(!text&&!files.length&&!(e&&(e.photos||[]).length))return toast('Skrifaðu eitthvað eða bættu við mynd');
+        t.disabled=true;t.textContent='Vista…';
+        const added=[];if(files.length){toast('Hleð upp myndum…',60000);const dir=await ensureDir(fid,DIARY_PHOTOS);for(const[i,x]of files.entries()){const it=await uploadFile(dir.id,`${f.name} – dagbók ${date} – ${i+1}.jpg`,x.blob);added.push({id:it.id,name:it.name})}}
+        const nid=id||uid(),now=Date.now(),on=onsiteFor(fid,date);
+        await projUpdate('dagbok',fid,dd=>{dd.entries=dd.entries||{};const cur=dd.entries[nid]||{};dd.entries[nid]={...cur,id:nid,date,text,weather:wx||cur.weather||null,onsite:on.length?on:(cur.onsite||[]),photos:[...(cur.photos||[]),...added],by:cur.by||me.name||me.email,createdAt:cur.createdAt||now,updatedAt:now};return dd});
+        files.forEach(x=>URL.revokeObjectURL(x.url));toast('Dagbókarfærsla vistuð');done(true)}
+    });
+  });
+}
+function dagbokMenu(id){const f=curFolder();actions([{label:'✎ Breyta færslu',fn:()=>dagbokEdit(id)},{label:'🗑 Eyða færslu',danger:true,fn:async()=>{if(!await ask({title:'Eyða dagbókarfærslu?',text:'Myndirnar verða áfram í möppunni „'+DIARY_PHOTOS+'“.',ok:'Eyða',danger:true}))return;await projUpdate('dagbok',f.id,d=>{if(d.entries&&d.entries[id]){d.entries[id].deleted=true;d.entries[id].updatedAt=Date.now()}return d});toast('Færslu eytt')}}])}
+
+/* ---- efnislisti ---- */
+const EST={vantar:['Vantar','#e5484d'],pantad:['Pantað','#f5a524'],komid:['Komið','#30a46c']};
+const EUNITS=['stk','m','m²','m³','kg','l','pk','rúlla','sett','klst'];
+function efniHTML(f){
+  const d=projCache.get('efni:'+f.id);if(!d){loadProj('efni',f.id);return'<div class="empty"><span class="spin"></span><br>Sæki efnislista…</div>'}
+  const L=Object.values(d.items||{}).filter(x=>!x.deleted);
+  let h=`<div class="tbar"><button class="btn" data-dact="enew">＋ Bæta við efni</button>${L.some(x=>x.status==='vantar')?'<button class="btn ghost" data-dact="ecopy">📋 Afrita pöntunarlista</button>':''}</div>`;
+  if(!L.length)return h+'<div class="empty"><b>Enginn efnislisti enn</b>Skráðu efni sem vantar á verkstað. Merktu svo pantað og komið eftir því sem málin ganga.</div>';
+  for(const st of['vantar','pantad','komid']){const g=L.filter(x=>(x.status||'vantar')===st).sort((a,b)=>(a.supplier||'').localeCompare(b.supplier||'','is')||a.name.localeCompare(b.name,'is'));if(!g.length)continue;
+    h+=`<h3><span class="cdot" style="background:${EST[st][1]}"></span> ${EST[st][0]} (${g.length})</h3><div class="card rows">${g.map(x=>`<div class="row" data-eitem="${esc(x.id)}"><div class="grow"><b>${x.qty?esc(x.qty+' '+(x.unit||''))+' · ':''}${esc(x.name)}</b><small>${esc([x.supplier,x.note].filter(Boolean).join(' · ')||'—')}${st==='pantad'&&x.orderedAt?' · pantað '+esc(fmt(x.orderedAt)):''}${st==='komid'&&x.receivedAt?' · kom '+esc(fmt(x.receivedAt)):''}</small></div>${st!=='komid'?`<button class="btn ghost esn" data-enext="${esc(x.id)}">${st==='vantar'?'Pantað ›':'Komið ✓'}</button>`:''}</div>`).join('')}</div>`}
+  return h;
+}
+async function efniEdit(id){
+  const f=curFolder(),d=projCache.get('efni:'+f.id)||{},x=id?(d.items||{})[id]:{};
+  const sups=[...new Set(Object.values(d.items||{}).map(i=>i.supplier).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'is'));
+  const r=await ask({title:id?'Breyta efni':'Bæta við efni',fields:[{label:'Efni / vara',value:x.name||'',ph:'t.d. Gluggaþéttikítti, hvítt'},{label:'Magn',type:'number',value:x.qty||''},{label:'Eining',value:x.unit||'stk',list:EUNITS},{label:'Birgir',value:x.supplier||'',list:sups,ph:'t.d. Byko, Húsasmiðjan'},{label:'Athugasemd',value:x.note||''}],ok:'Vista'});
+  if(!r)return;const[name,qty,unit,supplier,note]=r;if(!name)return toast('Skrifaðu heiti á efni');
+  const nid=id||uid(),now=Date.now();
+  await projUpdate('efni',f.id,dd=>{dd.items=dd.items||{};const cur=dd.items[nid]||{};dd.items[nid]={...cur,id:nid,name,qty,unit,supplier,note,status:cur.status||'vantar',by:cur.by||me.name||me.email,createdAt:cur.createdAt||now,updatedAt:now};return dd});
+  toast('Vistað');
+}
+async function efniSet(id,status){const f=curFolder(),now=Date.now(),who=me.name||me.email;await projUpdate('efni',f.id,d=>{const x=d.items&&d.items[id];if(x){x.status=status;x.updatedAt=now;if(status==='pantad'){x.orderedAt=now;x.orderedBy=who}if(status==='komid'){x.receivedAt=now;x.receivedBy=who}}return d});toast(EST[status][0])}
+function efniMenu(id){const f=curFolder(),x=((projCache.get('efni:'+f.id)||{}).items||{})[id];if(!x)return;actions([
+  ...['vantar','pantad','komid'].filter(s=>s!==(x.status||'vantar')).map(s=>({label:`Merkja: ${EST[s][0]}`,fn:()=>efniSet(id,s)})),
+  {label:'✎ Breyta',fn:()=>efniEdit(id)},
+  {label:'🗑 Eyða',danger:true,fn:async()=>{await projUpdate('efni',f.id,d=>{if(d.items&&d.items[id]){d.items[id].deleted=true;d.items[id].updatedAt=Date.now()}return d});toast('Eytt')}}])}
+async function efniCopy(){const f=curFolder(),L=Object.values(((projCache.get('efni:'+f.id)||{}).items)||{}).filter(x=>!x.deleted&&(x.status||'vantar')==='vantar');if(!L.length)return;
+  const by={};for(const x of L)(by[x.supplier||'Birgir óákveðinn']=by[x.supplier||'Birgir óákveðinn']||[]).push(x);
+  const t=`Pöntun – ${f.name}\n`+Object.entries(by).map(([s,g])=>`\n${s}:\n`+g.map(x=>`- ${x.qty?x.qty+' '+(x.unit||'')+' ':''}${x.name}${x.note?' ('+x.note+')':''}`).join('\n')).join('\n')+`\n\nKveðja,\n${me.name||''}\nArmaþing ehf`;
+  try{await navigator.clipboard.writeText(t);toast('Pöntunarlisti afritaður – límdu hann í tölvupóst')}catch(e){toast('Gat ekki afritað',4000)}}
+
+/* ---- tilboð / gluggalisti úr málsettum gluggum ---- */
+async function makeQuote(){
+  const all=malRows().filter(r=>r.m);if(!all.length)return toast('Engir gluggar með mál – mældu glugga fyrst (📐 í pinnanum)',5000);
+  const custN=all.filter(r=>r.p.cust&&r.p.cust.skipta).length;
+  let rows=all;
+  if(custN&&custN<all.length){const pick=await new Promise(res=>actions([{label:`Allir gluggar með mál (${all.length})`,fn:()=>res('all')},{label:`Aðeins gluggar sem viðskiptavinur merkti (${custN})`,fn:()=>res('cust')}]));if(pick==='cust')rows=all.filter(r=>r.p.cust&&r.p.cust.skipta)}
+  const def=ls.get('vp_quote')||{};const cust0=(rows.find(r=>r.p.cust&&r.p.cust.nafn)||{p:{}}).p.cust;
+  const r=await ask({title:'Tilboð / gluggalisti',text:'Verð eru án VSK. Skildu verðin eftir auð ef þú vilt bara gluggalista án verða.',fields:[{label:'Viðskiptavinur',value:cust0?[cust0.nafn,cust0.fyrirtaeki].filter(Boolean).join(', '):''},{label:'Verð á fermetra (kr)',type:'number',value:def.m2||''},{label:'Fast verð á glugga (kr)',type:'number',value:def.fast||''},{label:'Athugasemd á tilboði',value:def.note||'Verð miðast við mál lesin af teikningu. Mál eru staðfest á staðnum fyrir pöntun. Tilboðið gildir í 30 daga.'}],ok:'Búa til'});
+  if(!r)return;const[cust,m2s,fasts,note]=r;const m2=+m2s||0,fast=+fasts||0,priced=m2>0||fast>0;ls.set('vp_quote',{m2:m2s,fast:fasts,note});
+  toast('Bý til skjal…',8000);
+  let img='';try{const c=await dimsCanvas();img=c.toDataURL('image/jpeg',.85)}catch(e){}
+  const lines=rows.map(({p,m})=>{const a=m.b*m.h/1e6,pr=priced?a*m2+fast:0;return{n:p.n,t:p.title||'',b:m.b,h:m.h,a,pr,cu:!!(p.cust&&p.cust.skipta)}});
+  const sub=lines.reduce((s,l)=>s+l.pr,0),vsk=sub*.24,area=lines.reduce((s,l)=>s+l.a,0),no='T-'+isoDay(Date.now()).replace(/-/g,'')+'-'+String(Date.now()%1000).padStart(3,'0');
+  const doc=document.createElement('div');doc.id='doc';
+  doc.innerHTML=`<div class="docbar noprint"><button class="btn" data-doc="print">🖨 Prenta / vista sem PDF</button><button class="btn ghost" data-doc="x">Loka</button></div>
+  <div class="dsheet"><div class="dhead"><img src="/icon-192.png" alt=""><div><b>Armaþing ehf</b><span>armathing.is</span></div><div class="dmeta"><b>${priced?'TILBOÐ':'GLUGGALISTI'}</b><span>${priced?'Nr. '+no+'<br>':''}${esc(tDate(Date.now()))}</span></div></div>
+  <table class="dinfo"><tr><td>Verkefni</td><td><b>${esc(curFolder().name)}</b></td></tr><tr><td>Teikning</td><td>${esc(curSheet.name)}${pages>1?' · bls. '+page:''}</td></tr>${cust?`<tr><td>Viðskiptavinur</td><td>${esc(cust)}</td></tr>`:''}</table>
+  <table class="dtab"><thead><tr><th>#</th><th>Gluggi</th><th>Breidd × hæð</th><th>m²</th>${priced?'<th>Verð</th>':''}</tr></thead><tbody>${lines.map(l=>`<tr><td>${l.n}</td><td>${esc(l.t)}${l.cu?' <span class="dcu">merktur af viðskiptavini</span>':''}</td><td>${l.b} × ${l.h} mm</td><td>${dec2(l.a)}</td>${priced?`<td>${kr(l.pr)}</td>`:''}</tr>`).join('')}</tbody>
+  <tfoot><tr><td></td><td><b>${lines.length} gluggar</b></td><td></td><td><b>${dec2(area)}</b></td>${priced?`<td><b>${kr(sub)}</b></td>`:''}</tr>${priced?`<tr><td colspan="4" class="r">VSK 24%</td><td>${kr(vsk)}</td></tr><tr class="dtot"><td colspan="4" class="r">Samtals með VSK</td><td>${kr(sub+vsk)}</td></tr>`:''}</tfoot></table>
+  ${priced?`<p class="dsmall">Verðforsendur: ${m2?kr(m2)+' á m²':''}${m2&&fast?' + ':''}${fast?kr(fast)+' á glugga':''} (án VSK).</p>`:''}
+  ${note?`<p class="dnote">${esc(note)}</p>`:''}
+  ${img?`<h4>Teikning með merktum gluggum</h4><img class="dimg" src="${img}" alt="">`:''}
+  <p class="dsmall">Armaþing ehf · ${esc(me.name||'')}${me.email?' · '+esc(me.email):''}</p></div>`;
+  document.body.appendChild(doc);document.body.classList.add('printing');
+  doc.onclick=e=>{const b=e.target.closest('[data-doc]');if(!b)return;if(b.dataset.doc==='print')return window.print();doc.remove();document.body.classList.remove('printing')};
+}
+async function dimsCanvas(){
+  const im=await loadImg(curImg.url),k=Math.min(1,3200/Math.max(dims.w,dims.h)),W=Math.round(dims.w*k),H=Math.round(dims.h*k);
+  const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);
+  const s=scaleOf(),fs=Math.max(14,Math.round(W/85));x.font=`bold ${fs}px system-ui,sans-serif`;x.textBaseline='middle';x.textAlign='center';
+  const tag=(cx,by,txt,cu)=>{const tw=x.measureText(txt).width+fs*.8,th=fs*1.5;const lx=Math.max(2,Math.min(W-tw-2,cx-tw/2)),ly=Math.max(2,by-th);x.fillStyle=cu?'#fbba2f':'#1d4ed8';x.fillRect(lx,ly,tw,th);x.fillStyle=cu?'#141414':'#fff';x.fillText(txt,lx+tw/2,ly+th/2)};
+  for(const[,p]of sheetPins()){const m=malOf(p,s),cu=!!(p.cust&&p.cust.skipta),txt=`${p.n}${p.title?' '+p.title:''}: ${m?`${m.b}×${m.h}`:'ómælt'}`;
+    if(p.dim){const r=p.dim,rx=Math.min(r.x0,r.x1)*W,ry=Math.min(r.y0,r.y1)*H,rw=Math.abs(r.x1-r.x0)*W,rh=Math.abs(r.y1-r.y0)*H;x.strokeStyle=cu?'#e0a000':'#1d4ed8';x.lineWidth=Math.max(2,W/700);x.strokeRect(rx,ry,rw,rh);tag(rx+rw/2,ry-3,txt,cu)}
+    else tag(p.x*W,p.y*H,txt,cu)}
+  return c;
+}
+$('#view').addEventListener('click',safe(async ev=>{
+  if(view!=='folder')return;const t=ev.target;let el;
+  if(el=t.closest('[data-rtab]')){rootTab=el.dataset.rtab;ls.set('vp_roottab',rootTab);if(trail.length>1)return openFolder(0);return renderFolder(true)}
+  if(el=t.closest('[data-dsheet]')){const it=await gj(`${D()}/items/${el.dataset.dsheet}`);return openSheet(it)}
+  if(el=t.closest('[data-enext]')){ev.stopPropagation();const f=curFolder(),x=((projCache.get('efni:'+f.id)||{}).items||{})[el.dataset.enext];if(x)return efniSet(x.id,(x.status||'vantar')==='vantar'?'pantad':'komid');return}
+  if(el=t.closest('[data-dphoto]')){const u=await thumbUrl(el.dataset.dphoto,'large');return lightbox(u)}
+  if(el=t.closest('[data-dentry]'))return dagbokMenu(el.dataset.dentry);
+  if(el=t.closest('[data-eitem]'))return efniMenu(el.dataset.eitem);
+  if(el=t.closest('[data-dact]')){const a=el.dataset.dact;if(a==='timar')return openTimar();if(a==='svor'){const s=$('#dsvor');if(s)s.scrollIntoView({behavior:'smooth'});return}if(a==='dnew')return dagbokEdit(null);if(a==='enew')return efniEdit(null);if(a==='ecopy')return efniCopy()}
+}));
 
 /* ---------------- tímaskráning (stjórnendur) ---------------- */
 const TDIR='timar',tStInit=()=>({v:1,workers:{},projects:{}}),tMonthInit=()=>({v:1,entries:{}});
@@ -930,6 +1140,9 @@ async function tDirEnsure(){if(!tDir||tDir.parentReference&&gogn&&tDir.parentRef
 async function tRead(name){await tDirEnsure();let it=null;try{it=await gj(`${D()}/items/${tDir.id}:/${P(name)}`)}catch(e){if(e.status===404)return null;throw e}const r=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});let d={};try{d=await r.json()}catch(e){}return{d,eTag:it.eTag}}
 async function tWrite(name,d,eTag){await tDirEnsure();return g(`${D()}/items/${tDir.id}:/${P(name)}:/content`,{method:'PUT',headers:{'Content-Type':'application/json',...(eTag?{'If-Match':eTag}:{'If-None-Match':'*'})},body:JSON.stringify(d)})}
 async function tUpdate(name,fn,init){for(let a=0;a<6;a++){const cur=await tRead(name);const next=fn(cur?cur.d:init());const r=await tWrite(name,next,cur&&cur.eTag);if(r.ok)return next;if(r.status===401)throw new AuthErr();if(![409,412].includes(r.status))throw new Error('Vistun mistókst ('+r.status+')');await sleep(300+Math.random()*400)}throw new Error('Vistun mistókst – reyndu aftur')}
+const T_DEF_TASKS=['Gluggaskipti','Smíði','Frágangur','Niðurrif','Viðgerðir','Akstur','Annað'];
+const tGpsNeed=w=>w.gps==='krafist'||(!!tSt.gpsAll&&w.gps!=='valfrjalst');
+const tTasks=()=>Array.isArray(tSt.tasks)&&tSt.tasks.length?tSt.tasks:T_DEF_TASKS;
 const tMk=t=>new Date(t).toISOString().slice(0,7);
 const tDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
 function tRange(){if(tMode==='vika'){const s=tDay(tRef)-((new Date(tRef).getDay()+6)%7)*864e5;return[s,s+7*864e5]}const d=new Date(tRef);return[new Date(d.getFullYear(),d.getMonth(),1).getTime(),new Date(d.getFullYear(),d.getMonth()+1,1).getTime()]}
@@ -969,7 +1182,7 @@ function renderTimar(){
   v.innerHTML=h+'</div>';v.scrollTop=sc;
 }
 function tRow(e,now){const br=tBreak(e,now),w=tWorked(e,now);
-  return`<div class="row" data-tentry="${esc(e.id)}"><div class="grow"><b>${esc(e.wname)} <span style="color:var(--mut);font-weight:400">· ${esc(e.pname)}</span></b><small style="display:block">${tHM(e.start)}–${e.end?tHM(e.end):'<b style="color:#15803d">í vinnu</b>'}${br>=60000?` · hlé ${Math.round(br/60000)} mín`:''} · inn ${tWhere(e.startDist,e.radius,e.startLoc)}${e.end?` · út ${tWhere(e.endDist,e.radius,e.endLoc)}`:''}${e.note?` · 💬 ${esc(e.note.slice(0,80))}`:''}${e.edited?' · ✎ leiðrétt':''}${e.src==='stjornandi'?' · handskráð':''}</small></div><div style="text-align:right;white-space:nowrap"><b style="display:block">${tH(w)}</b><small style="display:block">${w>12*36e5?'⚠ ':''}${e.status==='samthykkt'?'✓ Samþykkt':e.end?'Óyfirfarið':'Opin'}</small></div></div>`}
+  return`<div class="row" data-tentry="${esc(e.id)}"><div class="grow"><b>${esc(e.wname)} <span style="color:var(--mut);font-weight:400">· ${esc(e.pname)}${e.task?' · '+esc(e.task):''}</span></b><small style="display:block">${tHM(e.start)}–${e.end?tHM(e.end):'<span style="color:#15803d;font-weight:700">í vinnu</span>'}${br>=60000?` · hlé ${Math.round(br/60000)} mín`:''} · inn ${tWhere(e.startDist,e.radius,e.startLoc)}${e.end?` · út ${tWhere(e.endDist,e.radius,e.endLoc)}`:''}${e.note?` · 💬 ${esc(e.note.slice(0,80))}`:''}${e.edited?' · ✎ leiðrétt':''}${e.src==='stjornandi'?' · handskráð':''}${e.endManual?' · lok skráð eftir á':''}${!e.end&&now-e.start>10*36e5?' · <span style="color:#b45309;font-weight:700">⚠ gleymdist að stimpla út?</span>':''}</small></div><div style="text-align:right;white-space:nowrap"><b style="display:block">${tH(w)}</b><small style="display:block">${w>12*36e5?'⚠ ':''}${e.status==='samthykkt'?'✓ Samþykkt':e.end?'Óyfirfarið':'Opin'}</small></div></div>`}
 function tYfirlitHTML(){
   const[a,b]=tRange(),now=Date.now(),W=tSt.workers,all=tAll();
   const open=all.filter(e=>!e.end).sort((x,y)=>x.start-y.start),L=tFilt().sort((x,y)=>y.start-x.start);
@@ -983,6 +1196,8 @@ function tYfirlitHTML(){
   const pend=L.filter(e=>e.end&&e.status!=='samthykkt').length;
   h+=`<h3>Samtals á tímabili: ${tH(L.reduce((s,e)=>s+tWorked(e,now),0))} klst</h3>`;
   if(L.length)h+=`<div class="card"><table class="mtab" style="margin:0"><tr><th>Starfsmaður</th><th>Klst</th><th>Skrán.</th><th>Óyfirfarið</th></tr>${Object.entries(per).sort((x,y)=>x[1].n.localeCompare(y[1].n,'is')).map(([k,p])=>`<tr data-tsel-w="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td>${p.c}</td><td>${p.pend||''}</td></tr>`).join('')}</table></div>`;
+  if(L.length){const pp={};for(const e of L){const k=e.pid;pp[k]=pp[k]||{n:e.pname,ms:0,c:0,t:{}};const w=tWorked(e,now);pp[k].ms+=w;pp[k].c++;const tk=e.task||'Óflokkað';pp[k].t[tk]=(pp[k].t[tk]||0)+w}
+    h+=`<h3>Eftir verkefnum</h3><div class="card"><table class="mtab" style="margin:0"><tr><th>Verkefni</th><th>Klst</th><th>Verkþættir</th></tr>${Object.entries(pp).sort((x,y)=>y[1].ms-x[1].ms).map(([k,p])=>`<tr data-tsel-p="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td style="font-size:12px;color:var(--mut)">${Object.entries(p.t).sort((x,y)=>y[1]-x[1]).map(([t,ms])=>`${esc(t)} ${tH(ms)}`).join(' · ')}</td></tr>`).join('')}</table></div>`}
   h+=`<div class="tbar"><button class="btn ghost" data-tact="new">＋ Skrá tíma</button><button class="btn ghost" data-tact="csv">⬇ Excel (CSV)</button>${pend?`<button class="btn" data-tact="appall">✓ Samþykkja (${pend})</button>`:''}</div>`;
   const days={};for(const e of L){const k=tDay(e.start);(days[k]=days[k]||[]).push(e)}
   h+=Object.keys(days).sort((x,y)=>y-x).map(k=>`<h3>${esc(tD(+k))} · ${tH(days[k].reduce((s,e)=>s+tWorked(e,now),0))} klst</h3><div class="card rows">${days[k].map(e=>tRow(e,now)).join('')}</div>`).join('')||`<div class="empty"><b>Engar skráningar á tímabilinu</b>${Object.keys(W).length?'':'Byrjaðu á að bæta við starfsmönnum í flipanum „Starfsmenn“ og senda þeim tengil.'}</div>`;
@@ -990,10 +1205,10 @@ function tYfirlitHTML(){
 }
 function tStarfsHTML(){
   const W=Object.entries(tSt.workers).filter(([,w])=>!w.deleted).sort((a,b)=>a[1].name.localeCompare(b[1].name,'is')),open=new Set(tAll().filter(e=>!e.end).map(e=>e.wid));
-  return`<p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver starfsmaður fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá. Ekki þarf netfang eða aðgang hjá Armaþingi – virkar líka fyrir verktaka.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#e8641b'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([w.company,w.phone,w.email].filter(Boolean).join(' · ')||'—')}${w.active===false?' · óvirkur':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr starfsmaður</button>`;
+  return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar (nema þeir sem eru undanþegnir).':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver starfsmaður fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá. Ekki þarf netfang eða aðgang hjá Armaþingi – virkar líka fyrir verktaka.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#e8641b'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([w.company,w.phone,w.email].filter(Boolean).join(' · ')||'—')}${w.active===false?' · óvirkur':''}${tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr starfsmaður</button>`;
 }
 function tVerkHTML(){
-  return`<p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{};return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
+  return`<div class="card rows" style="margin-bottom:14px"><div class="row" data-tasks="1"><div class="ico">🧰</div><div class="grow"><b>Verkþættir</b><small>${esc(tTasks().join(' · '))}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{};return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
 }
 async function tSaveEntry(e,patch,isNew){
   const oldM=isNew?null:tMk(e.start),ne={...e,...patch,updatedAt:Date.now()},newM=tMk(ne.start);
@@ -1025,14 +1240,14 @@ async function tEditForm(e,isNew){
   const W=Object.entries(tSt.workers).filter(([,w])=>!w.deleted),fields=[];
   if(isNew)fields.push({label:'Starfsmaður',list:W.map(([,w])=>w.name),value:tFw&&tSt.workers[tFw]?tSt.workers[tFw].name:'',ph:'Veldu af listanum'});
   const st0=isNew?(()=>{const d=new Date();d.setHours(8,0,0,0);return d.getTime()})():e.start;
-  fields.push({label:'Verkefni',value:e.pname||'',list:tProjAll().map(p=>p.name),ph:'Veldu af listanum'},{label:'Byrjaði',type:'datetime-local',value:tLocal(st0)},{label:'Hætti',type:'datetime-local',value:e.end?tLocal(e.end):isNew?tLocal(st0+8.5*36e5):''},{label:'Hlé (mínútur)',type:'number',value:String(isNew?30:Math.round(tBreak(e)/60000))},{label:'Athugasemd',value:e.note||''});
+  fields.push({label:'Verkefni',value:e.pname||'',list:tProjAll().map(p=>p.name),ph:'Veldu af listanum'},{label:'Verkþáttur',value:e.task||'',list:tTasks(),ph:'valfrjálst'},{label:'Byrjaði',type:'datetime-local',value:tLocal(st0)},{label:'Hætti',type:'datetime-local',value:e.end?tLocal(e.end):isNew?tLocal(st0+8.5*36e5):''},{label:'Hlé (mínútur)',type:'number',value:String(isNew?30:Math.round(tBreak(e)/60000))},{label:'Athugasemd',value:e.note||''});
   const r=await ask({title:isNew?'Skrá tíma handvirkt':'Leiðrétta skráningu',text:isNew?'':e.wname,fields,ok:'Vista'});
   if(!r)return;
   let i=0,wid=e.wid,wname=e.wname,wco=e.wco;
   if(isNew){const nm=r[i++],f=W.find(([,w])=>w.name===nm);if(!f)return toast('Veldu starfsmann af listanum');wid=f[0];wname=f[1].name;wco=f[1].company||''}
-  const pr=tProjByName(r[i++]),s=Date.parse(r[i++]),en=r[i]?Date.parse(r[i]):null;i++;const bm=Math.max(0,parseInt(r[i++])||0),note=r[i++]||'';
+  const pr=tProjByName(r[i++]),task=r[i++]||'',s=Date.parse(r[i++]),en=r[i]?Date.parse(r[i]):null;i++;const bm=Math.max(0,parseInt(r[i++])||0),note=r[i++]||'';
   if(!pr)return toast('Veldu verkefni af listanum');if(!s)return toast('Byrjunartíma vantar');if(en&&en<=s)return toast('Lokatími verður að vera á eftir byrjun');
-  const patch={pid:pr.id,pname:pr.name,start:s,end:en,note,breaks:bm?[{s,e:s+bm*60000,man:true}]:[],status:en?(e.status==='samthykkt'?'samthykkt':'lokid'):'opin'};
+  const patch={pid:pr.id,pname:pr.name,task,start:s,end:en,note,breaks:bm?[{s,e:s+bm*60000,man:true}]:[],status:en?(e.status==='samthykkt'?'samthykkt':'lokid'):'opin'};
   if(isNew)return tSaveEntry({id:uid(),wid,wname,wco,radius:null,startLoc:null,endLoc:null,startDist:null,endDist:null,createdAt:Date.now(),src:'stjornandi',by:me.name||me.email,...patch},{},true);
   return tSaveEntry(e,{...patch,edited:{by:me.name||me.email,at:Date.now(),orig:e.edited?e.edited.orig:{start:e.start,end:e.end}}});
 }
@@ -1041,8 +1256,8 @@ async function tCsv(){
   if(!L.length)return toast('Engar skráningar á tímabilinu');
   const q=s=>{s=String(s??'');return/[;"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const wh=(d,r,l)=>!l?'engin':d==null?'skráð':d<=(r||200)?'á verkstað':`utan svæðis (${d} m)`;
-  const rows=[['Dagsetning','Starfsmaður','Fyrirtæki','Verkefni','Inn','Út','Hlé (mín)','Unnið (klst)','Staðsetning inn','Staðsetning út','Staða','Samþykkt af','Athugasemd']];
-  for(const e of L)rows.push([tDate(e.start),e.wname,e.wco||'',e.pname,tHM(e.start),e.end?tHM(e.end):'',Math.round(tBreak(e,now)/60000),tH(tWorked(e,now)),wh(e.startDist,e.radius,e.startLoc),e.end?wh(e.endDist,e.radius,e.endLoc):'',e.status==='samthykkt'?'Samþykkt':e.end?'Óyfirfarið':'Opin',e.approvedBy||'',e.note||'']);
+  const rows=[['Dagsetning','Starfsmaður','Fyrirtæki','Verkefni','Verkþáttur','Inn','Út','Hlé (mín)','Unnið (klst)','Staðsetning inn','Staðsetning út','Staða','Samþykkt af','Athugasemd']];
+  for(const e of L)rows.push([tDate(e.start),e.wname,e.wco||'',e.pname,e.task||'',tHM(e.start),e.end?tHM(e.end):'',Math.round(tBreak(e,now)/60000),tH(tWorked(e,now)),wh(e.startDist,e.radius,e.startLoc),e.end?wh(e.endDist,e.radius,e.endLoc):'',e.status==='samthykkt'?'Samþykkt':e.end?'Óyfirfarið':'Opin',e.approvedBy||'',e.note||'']);
   const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
   const name=`Tímar ${tMode==='vika'?`vika ${isoWeek(a)} ${new Date(a).getFullYear()}`:tMk(a+864e5)}${tFw&&tSt.workers[tFw]?' '+tSt.workers[tFw].name:''}.csv`;
   const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;document.body.appendChild(el);el.click();el.remove();toast('Skráin '+name+' var sótt');
@@ -1075,11 +1290,13 @@ function tWorkerMenu(id){
     {label:'📨 Senda tengil',fn:()=>tSendLink(id)},
     {label:'📊 Sjá tíma',fn:()=>{tFw=id;tTab='yfirlit';renderTimar()}},
     {label:'✎ Breyta upplýsingum',fn:()=>tEditWorker(id)},
+    {label:`📍 Staðsetning: ${w.gps==='krafist'?'alltaf skilyrði':w.gps==='valfrjalst'?'valfrjáls (undanþeginn)':'fylgir sjálfgefnu ('+(tSt.gpsAll?'skilyrði':'valfrjáls')+')'}`,fn:()=>actions([{label:'Fylgja sjálfgefnu ('+(tSt.gpsAll?'skilyrði':'valfrjáls')+')',fn:()=>upd(x=>{delete x.gps}).then(()=>toast('Vistað'))},{label:'📍 Staðsetning alltaf skilyrði',fn:()=>upd(x=>{x.gps='krafist'}).then(()=>toast('Staðsetning er nú skilyrði hjá '+w.name))},{label:'Valfrjáls – undanþeginn',fn:()=>upd(x=>{x.gps='valfrjalst'}).then(()=>toast('Vistað'))}])},
     {label:'🔄 Nýr tengill (ógildir þann gamla)',fn:async()=>{if(!await ask({title:'Búa til nýjan tengil?',text:'Gamli tengillinn hættir strax að virka og senda þarf starfsmanninum þann nýja.',ok:'Búa til nýjan'}))return;await upd(x=>{x.token=newToken()});tSendLink(id)}},
     {label:w.active===false?'✓ Virkja aðgang':'⛔ Óvirkja aðgang',danger:w.active!==false,fn:async()=>{await upd(x=>{x.active=x.active===false});toast(w.active===false?'Aðgangur virkjaður':'Aðgangur óvirkjaður')}},
     {label:'🗑 Eyða starfsmanni',danger:true,fn:async()=>{if(!await ask({title:`Eyða ${w.name}?`,text:'Tengillinn hættir að virka. Skráðir tímar haldast í yfirlitinu.',ok:'Eyða',danger:true}))return;await upd(x=>{x.deleted=true;x.active=false;x.token=''})}}
   ]);
 }
+async function tEditTasks(){const r=await ask({title:'Verkþættir',text:'Starfsmenn velja verkþátt þegar þeir byrja. Aðskildu með kommu.',fields:[{label:'Verkþættir',value:tTasks().join(', ')}],ok:'Vista'});if(!r)return;const L=[...new Set(String(r[0]).split(',').map(x=>x.trim()).filter(Boolean))].slice(0,30);if(!L.length)return toast('Settu inn a.m.k. einn verkþátt');await tUpdate('stillingar.json',d=>{d.tasks=L;d.updatedAt=Date.now();return d},tStInit);await tReload();toast('Verkþættir vistaðir')}
 function tParseLatLng(s){s=String(s||'').trim();let m=s.match(/(-?\d{1,3}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/)||s.match(/(-?\d{1,3},\d+)\s*[;\s]\s*(-?\d{1,3},\d+)/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat:+lat.toFixed(6),lng:+lng.toFixed(6)}:null}
 function tProjMenu(pid){
   const p=tProjects.find(x=>x.id===pid);if(!p)return;const s=tSt.projects[pid]||{};
@@ -1099,6 +1316,9 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tt]')){tTab=el.dataset.tt;return renderTimar()}
   if(el=t.closest('[data-tnav]')){const d=+el.dataset.tnav;if(tMode==='vika')tRef+=d*7*864e5;else{const x=new Date(tRef);x.setDate(1);x.setMonth(x.getMonth()+d);tRef=x.getTime()}return tReload()}
   if(el=t.closest('[data-tsel-w]')){tFw=el.dataset.tselW;return renderTimar()}
+  if(el=t.closest('[data-tsel-p]')){tFp=el.dataset.tselP;return renderTimar()}
+  if(el=t.closest('[data-tasks]'))return tEditTasks();
+  if(el=t.closest('[data-tgpsall]')){const on=!tSt.gpsAll;if(!await ask({title:on?'Gera staðsetningu að skilyrði fyrir alla?':'Gera staðsetningu valfrjálsa?',text:on?'Starfsmenn geta þá ekki stimplað sig inn eða út nema síminn gefi upp staðsetningu. Hægt er að undanþiggja einstaka starfsmenn. Látið starfsmenn vita af þessu.':'Staðsetning verður skráð ef síminn leyfir, en ekki krafist (nema hjá þeim sem eru stilltir sérstaklega).',ok:on?'Já, skilyrði':'Já, valfrjáls'}))return;await tUpdate('stillingar.json',d=>{d.gpsAll=on;d.updatedAt=Date.now();return d},tStInit);await tReload();return toast(on?'Staðsetning er nú skilyrði':'Staðsetning er nú valfrjáls')}
   if(el=t.closest('[data-tentry]'))return tEditEntry(el.dataset.tentry);
   if(el=t.closest('[data-tworker]'))return tWorkerMenu(el.dataset.tworker);
   if(el=t.closest('[data-tproj]'))return tProjMenu(el.dataset.tproj);
@@ -1160,7 +1380,8 @@ function renderMal(){
   <div style="font-size:13px;color:var(--mut);margin-bottom:8px">Kvörðun: ${s?esc(s.how):'engin – aðeins handslegin mál birtast'}</div>
   ${rows.length?`<table class="mtab"><tr><th>#</th><th>Heiti</th><th>B × H (mm)</th><th></th></tr>${rows.map(({id,p,m})=>`<tr data-pinrow="${esc(id)}" style="cursor:pointer"><td><b>${p.n}</b></td><td>${esc(p.title||'')}</td><td>${m?`${m.b} × ${m.h}`:'–'}</td><td>${p.cust&&p.cust.skipta?'⇄':''}</td></tr>`).join('')}</table>`:'<div class="empty">Engir punktar á teikningunni.</div>'}
   <p style="font-size:12px;color:var(--mut);margin:0 0 12px">⇄ = viðskiptavinur merkti til útskiptingar. Mál eru lesin af teikningu – staðfestið á staðnum áður en pantað er.</p>
-  <div class="pbtns"><button class="btn ghost" data-pa="malcopy">Afrita lista</button><button class="btn" data-pa="malimg">Vista teikningu með málum</button></div>`;
+  <div class="pbtns"><button class="btn ghost" data-pa="malcopy">Afrita lista</button><button class="btn" data-pa="malimg">Vista teikningu með málum</button></div>
+  <button class="btn" style="width:100%;margin-top:10px" data-pa="maltilbod">📄 Tilboð / gluggalisti til útprentunar</button>`;
 }
 async function malCopy(){
   const t=`${curFolder().name} – ${curSheet.name}\n`+malRows().map(({p,m})=>`${p.n}${p.title?' '+p.title:''}: ${m?`${m.b} × ${m.h} mm`:'ómælt'}${p.cust&&p.cust.skipta?' (skipta út)':''}`).join('\n');
