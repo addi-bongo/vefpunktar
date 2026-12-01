@@ -11,7 +11,12 @@
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const ROOT = process.env.VP_ROOT || "Verkpunktar";
 const DATA = "_gogn";
-const TDIR = DATA + "/timar";
+// Tvö aðskilin svæði: hvort með sína starfsmenn, tímaskráningu og verkefnamöppu.
+const AREAS = [
+  { key: "verktakar", dir: "Verktakar", tdir: DATA + "/timar" },
+  { key: "bygg", dir: "Byggingafélag", tdir: DATA + "/timar-bygg" },
+];
+const AREA_DIRS = AREAS.map((a) => a.dir);
 const TOKEN_RE = /^[A-Za-z0-9]{20,40}$/;
 const DEFAULT_TASKS = ["Gluggaskipti", "Smíði", "Frágangur", "Niðurrif", "Viðgerðir", "Akstur", "Annað"];
 const needGps = (st, w) => w.gps === "krafist" || (!!(st && st.gpsAll) && w.gps !== "valfrjalst");
@@ -88,7 +93,7 @@ const clean = (s, n) => String(s == null ? "" : s).replace(/[\u0000-\u0008\u000b
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
 const monthKey = (t) => new Date(t).toISOString().slice(0, 7);
 const prevMonth = (t) => { const d = new Date(t); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 1); return monthKey(d.getTime()); };
-const fileOf = (m) => `${TDIR}/faerslur-${m}.json`;
+const fileOf = (m, A) => `${A.tdir}/faerslur-${m}.json`;
 const emptyMonth = () => ({ v: 1, entries: {} });
 
 function cleanLoc(l) {
@@ -110,24 +115,25 @@ const worked = (e, now) => {
   return Math.max(0, end - e.start - br);
 };
 
-async function loadSettings() {
-  const s = await readJson(`${TDIR}/stillingar.json`);
+async function loadSettings(A) {
+  const s = await readJson(`${A.tdir}/stillingar.json`);
   return (s && s.d) || {};
 }
-async function projectList(st) {
-  const r = await g(itemPath("") + ":/children?$select=id,name,folder&$top=500");
+async function projectList(st, A) {
+  let r = await g(itemPath(A.dir) + ":/children?$select=id,name,folder&$top=500");
+  if (r.status === 404) r = await g(itemPath("") + ":/children?$select=id,name,folder&$top=500");
   if (!r.ok) throw await gErr(r, "Graph verkefni");
   const j = await r.json();
   const P = (st && st.projects) || {};
   const out = (j.value || [])
-    .filter((i) => i.folder && i.name !== DATA && !(P[i.id] && P[i.id].hidden))
+    .filter((i) => i.folder && i.name !== DATA && !AREA_DIRS.includes(i.name) && !(P[i.id] && P[i.id].hidden))
     .map((i) => { const p = P[i.id] || {}; return { id: i.id, name: i.name, lat: p.lat ?? null, lng: p.lng ?? null, radius: p.radius || 200 }; })
     .sort((a, b) => a.name.localeCompare(b.name, "is"));
   out.push({ id: "annad", name: "Annað", lat: null, lng: null, radius: 0 });
   return out;
 }
-async function monthEntries(m) {
-  const f = await readJson(fileOf(m));
+async function monthEntries(m, A) {
+  const f = await readJson(fileOf(m, A));
   return (f && f.d && f.d.entries) || {};
 }
 function pubEntry(e, now) {
@@ -144,8 +150,12 @@ module.exports = async function (context, req) {
     const token = String((req.params && req.params.token) || "");
     const action = String((req.params && req.params.action) || "");
     if (!TOKEN_RE.test(token)) { context.res = json(404, { error: "Tengill fannst ekki" }); return; }
-    const st = await loadSettings();
-    const wid = Object.keys(st.workers || {}).find((k) => st.workers[k] && st.workers[k].token === token && !st.workers[k].deleted);
+    let A = null, st = {}, wid = null;
+    for (const a of AREAS) {
+      const s = await loadSettings(a);
+      const k = Object.keys(s.workers || {}).find((x) => s.workers[x] && s.workers[x].token === token && !s.workers[x].deleted);
+      if (k) { A = a; st = s; wid = k; break; }
+    }
     const w = wid && st.workers[wid];
     if (!w) { context.res = json(404, { error: "Tengill fannst ekki" }); return; }
     if (w.active === false) { context.res = json(410, { error: "Aðgangurinn er óvirkur – hafðu samband við verkstjóra" }); return; }
@@ -154,7 +164,7 @@ module.exports = async function (context, req) {
     const cm = monthKey(now), pm = prevMonth(now);
     const findOpen = async () => {
       for (const m of [cm, pm]) {
-        const E = await monthEntries(m);
+        const E = await monthEntries(m, A);
         const o = Object.values(E).find((e) => e && e.wid === wid && !e.end && !e.deleted);
         if (o) return { e: o, m };
       }
@@ -162,13 +172,13 @@ module.exports = async function (context, req) {
     };
 
     if (req.method === "GET") {
-      const [projects, Ec, Ep] = await Promise.all([projectList(st), monthEntries(cm), monthEntries(pm)]);
+      const [projects, Ec, Ep] = await Promise.all([projectList(st, A), monthEntries(cm, A), monthEntries(pm, A)]);
       const mine = [...Object.values(Ep), ...Object.values(Ec)].filter((e) => e && e.wid === wid && !e.deleted).sort((a, b) => b.start - a.start);
       const open = mine.find((e) => !e.end) || null;
       const d = new Date(now); const wd = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); const weekStart = d.getTime() - wd * 864e5;
       const weekMs = mine.filter((e) => e.start >= weekStart).reduce((s, e) => s + worked(e, now), 0);
       context.res = json(200, {
-        worker: { name: w.name, company: w.company || "", gps: needGps(st, w) },
+        worker: { name: w.name, company: w.company || "", gps: needGps(st, w), area: A.key },
         projects, tasks: tasksOf(st), open: open ? pubEntry(open, now) : null,
         recent: mine.filter((e) => e.end).slice(0, 12).map((e) => pubEntry(e, now)),
         weekMs, now,
@@ -184,7 +194,7 @@ module.exports = async function (context, req) {
     if (action === "inn") {
       if (!loc && needGps(st, w)) throw new UErr(400, GPS_MSG);
       if (await findOpen()) throw new UErr(409, "Þú ert þegar skráð(ur) inn – hættu fyrst á fyrra verkefni");
-      const projects = await projectList(st);
+      const projects = await projectList(st, A);
       const p = projects.find((x) => x.id === String(b.pid || ""));
       if (!p) throw new UErr(400, "Veldu verkefni");
       let task = clean(b.task, 40);
@@ -194,7 +204,7 @@ module.exports = async function (context, req) {
         start: now, startLoc: loc, startDist: loc && p.lat != null ? dist(loc, p) : null, radius: p.lat != null ? p.radius : null,
         end: null, endLoc: null, endDist: null, breaks: [], note, task, status: "opin", createdAt: now, updatedAt: now, src: "starfsmadur",
       };
-      await updateJson(fileOf(cm), (d) => { d.entries = d.entries || {}; d.entries[e.id] = e; return d; }, emptyMonth);
+      await updateJson(fileOf(cm, A), (d) => { d.entries = d.entries || {}; d.entries[e.id] = e; return d; }, emptyMonth);
       context.res = json(200, { ok: true, open: pubEntry(e, now) });
       return;
     }
@@ -202,7 +212,7 @@ module.exports = async function (context, req) {
       const o = await findOpen();
       if (!o) throw new UErr(409, "Engin opin skráning – byrjaðu fyrst");
       let out = null;
-      await updateJson(fileOf(o.m), (d) => {
+      await updateJson(fileOf(o.m, A), (d) => {
         const e = d.entries && d.entries[o.e.id];
         if (!e || e.end) throw new UErr(409, "Skráningin er þegar lokuð");
         e.breaks = e.breaks || [];
