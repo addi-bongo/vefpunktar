@@ -1,6 +1,6 @@
 // Verkpunktar – deiling teikningar til viðskiptavinar (án innskráningar).
 //   GET  /api/g/{token}       -> titill, stærð og punktar (gluggar) á teikningunni
-//   GET  /api/g/{token}/img   -> mynd af teikningunni
+//   GET  /api/g/{token}/img<k> -> mynd af teikningu nr. k (img = eldri, ein teikning)
 //   POST /api/g/{token}       -> viðskiptavinur sendir merkta glugga
 // Gögn eru í SharePoint (sama safn og appið): Verkpunktar/_gogn/...
 // Stillingar (Azure Static Web App → Environment variables):
@@ -87,6 +87,10 @@ async function loadShare(token) {
   if (!sh || !sh.d || sh.d.token !== token) return null;
   return sh.d;
 }
+// Tengill getur náð yfir eina teikningu (eldri) eða margar (share.sheets).
+const sheetsOf = (share) => (Array.isArray(share.sheets) && share.sheets.length)
+  ? share.sheets
+  : [{ fileId: share.fileId, page: share.page || 1, sheet: share.sheet || "", w: share.w, h: share.h, legacy: true }];
 function pagePins(sc, share) {
   const pg = share.page || 1;
   return Object.entries((sc && sc.pins) || {})
@@ -122,8 +126,12 @@ module.exports = async function (context, req) {
     if (!share) { context.res = json(404, { error: "Tengill fannst ekki" }); return; }
     if (share.active === false) { context.res = json(410, { error: "Þessum tengli hefur verið lokað" }); return; }
 
-    if (req.method === "GET" && part === "img") {
-      const r = await g(itemPath(`${DATA}/${SHARE_DIR}/${token}.jpg`) + ":/content");
+    const SH = sheetsOf(share);
+    const mi = /^img(\d{0,2})$/.exec(part);
+    if (req.method === "GET" && mi) {
+      const k = mi[1] === "" ? 0 : +mi[1];
+      if (!SH[k]) { context.res = json(404, { error: "Mynd fannst ekki" }); return; }
+      const r = await g(itemPath(`${DATA}/${SHARE_DIR}/${SH[k].legacy ? token : token + "-" + k}.jpg`) + ":/content");
       if (!r.ok) { context.res = json(404, { error: "Mynd fannst ekki" }); return; }
       const buf = Buffer.from(await r.arrayBuffer());
       context.res = { status: 200, isRaw: true, headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=600" }, body: buf };
@@ -131,15 +139,19 @@ module.exports = async function (context, req) {
     }
     if (part) { context.res = json(404, { error: "Ekki til" }); return; }
 
-    const scRel = `${DATA}/${share.fileId}.json`;
+    const scCache = new Map();
+    const readSc = async (fid) => { if (!scCache.has(fid)) scCache.set(fid, readJson(`${DATA}/${fid}.json`)); return scCache.get(fid); };
+    const multi = SH.length > 1;
 
     if (req.method === "GET") {
-      const sc = await readJson(scRel);
-      const pins = pagePins(sc && sc.d, share).map(([id, p]) => ({
-        id, label: label(p), x: p.x, y: p.y,
-        merkt: !!(p.cust && p.cust.skipta),
-      }));
-      context.res = json(200, { title: share.title || "", lysing: share.lysing || "", w: share.w, h: share.h, img: `/api/g/${token}/img`, pins });
+      const sheets = [];
+      for (let k = 0; k < SH.length; k++) {
+        const sc = await readSc(SH[k].fileId);
+        const pins = pagePins(sc && sc.d, SH[k]).map(([id, p]) => ({ id: k + ":" + id, label: label(p), x: p.x, y: p.y, merkt: !!(p.cust && p.cust.skipta) }));
+        sheets.push({ name: clean(SH[k].sheet, 80), w: SH[k].w, h: SH[k].h, img: `/api/g/${token}/img${k}`, pins });
+      }
+      const s0 = sheets[0];
+      context.res = json(200, { title: share.title || "", lysing: share.lysing || "", sheets, w: s0.w, h: s0.h, img: s0.img, pins: s0.pins });
       return;
     }
 
@@ -149,31 +161,42 @@ module.exports = async function (context, req) {
         nafn: clean(b.nafn, 80), netfang: clean(b.netfang, 120), fyrirtaeki: clean(b.fyrirtaeki, 120), athugasemd: clean(b.athugasemd, 2000),
       };
       if (!info.nafn || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.netfang)) { context.res = json(400, { error: "Vantar nafn og gilt netfang" }); return; }
-      const sel = new Set(Array.isArray(b.sel) ? b.sel.map(String).slice(0, 500) : []);
+      // val: "k:pinId" (ný síða) eða "pinId" (eldri síða, teikning 0)
+      const selBy = new Map();
+      for (const v of (Array.isArray(b.sel) ? b.sel.map(String).slice(0, 1000) : [])) {
+        const m = /^(\d{1,2}):(.+)$/.exec(v); const k = m ? +m[1] : 0, id = m ? m[2] : v;
+        if (!selBy.has(k)) selBy.set(k, new Set()); selBy.get(k).add(id);
+      }
       const now = Date.now();
-      let labels = [];
-      await updateJson(scRel, (d) => {
-        d.pins = d.pins || {};
-        labels = [];
-        for (const [id, p] of pagePins(d, share)) {
-          const was = !!(p.cust && p.cust.skipta);
-          if (sel.has(id)) {
-            labels.push(label(p));
-            d.pins[id] = { ...p, cust: { skipta: true, nafn: info.nafn, netfang: info.netfang, fyrirtaeki: info.fyrirtaeki, athugasemd: info.athugasemd, at: now, token }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
-          } else if (was) {
-            d.pins[id] = { ...p, cust: { ...p.cust, skipta: false, at: now }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+      const all = [];
+      for (let k = 0; k < SH.length; k++) {
+        const sh = SH[k], sel = selBy.get(k) || new Set(), pre = multi && sh.sheet ? clean(sh.sheet, 40) + ": " : "";
+        let labels = [];
+        await updateJson(`${DATA}/${sh.fileId}.json`, (d) => {
+          d.pins = d.pins || {};
+          labels = [];
+          for (const [id, p] of pagePins(d, sh)) {
+            const was = !!(p.cust && p.cust.skipta);
+            if (sel.has(id)) {
+              labels.push(label(p));
+              d.pins[id] = { ...p, cust: { skipta: true, nafn: info.nafn, netfang: info.netfang, fyrirtaeki: info.fyrirtaeki, athugasemd: info.athugasemd, at: now, token }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+            } else if (was) {
+              d.pins[id] = { ...p, cust: { ...p.cust, skipta: false, at: now }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+            }
           }
-        }
-        d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, at: now, token, title: share.title || "" }]).slice(-50);
-        return d;
-      });
+          if (labels.length || (k === 0 && !all.length && !SH.slice(1).some((x, i) => (selBy.get(i + 1) || new Set()).size)))
+            d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, at: now, token, title: (share.title || "") + (multi && sh.sheet ? " · " + sh.sheet : "") }]).slice(-50);
+          return d;
+        });
+        all.push(...labels.map((l) => pre + l));
+      }
       await updateJson(`${DATA}/${SHARE_DIR}/${token}.json`, (d) => {
-        d.svor = (d.svor || []).concat([{ ...info, gluggar: labels, at: now }]).slice(-50);
+        d.svor = (d.svor || []).concat([{ ...info, gluggar: all, at: now }]).slice(-50);
         d.lastAt = now;
         return d;
       });
-      await notifyWix(share, info, labels);
-      context.res = json(200, { ok: true, fjoldi: labels.length, gluggar: labels });
+      await notifyWix(share, info, all);
+      context.res = json(200, { ok: true, fjoldi: all.length, gluggar: all });
       return;
     }
     context.res = json(405, { error: "Óleyfileg aðgerð" });
