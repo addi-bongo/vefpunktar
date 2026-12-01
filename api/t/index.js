@@ -13,6 +13,9 @@ const ROOT = process.env.VP_ROOT || "Verkpunktar";
 const DATA = "_gogn";
 const TDIR = DATA + "/timar";
 const TOKEN_RE = /^[A-Za-z0-9]{20,40}$/;
+const DEFAULT_TASKS = ["Gluggaskipti", "Smíði", "Frágangur", "Niðurrif", "Viðgerðir", "Akstur", "Annað"];
+const needGps = (st, w) => w.gps === "krafist" || (!!(st && st.gpsAll) && w.gps !== "valfrjalst");
+const tasksOf = (st) => (Array.isArray(st && st.tasks) && st.tasks.length ? st.tasks : DEFAULT_TASKS).map((x) => String(x).slice(0, 40));
 
 let appTok = null;
 async function graphToken() {
@@ -132,7 +135,7 @@ function pubEntry(e, now) {
     id: e.id, pid: e.pid, pname: e.pname, start: e.start, end: e.end || null,
     breaks: e.breaks || [], onBreak: !!(e.breaks || []).find((b) => !b.e),
     startDist: e.startDist ?? null, endDist: e.endDist ?? null, startLoc: !!e.startLoc, endLoc: !!e.endLoc,
-    radius: e.radius || null, note: e.note || "", status: e.status, workedMs: worked(e, now),
+    radius: e.radius || null, note: e.note || "", status: e.status, workedMs: worked(e, now), task: e.task || "", endManual: !!e.endManual,
   };
 }
 
@@ -165,8 +168,8 @@ module.exports = async function (context, req) {
       const d = new Date(now); const wd = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); const weekStart = d.getTime() - wd * 864e5;
       const weekMs = mine.filter((e) => e.start >= weekStart).reduce((s, e) => s + worked(e, now), 0);
       context.res = json(200, {
-        worker: { name: w.name, company: w.company || "" },
-        projects, open: open ? pubEntry(open, now) : null,
+        worker: { name: w.name, company: w.company || "", gps: needGps(st, w) },
+        projects, tasks: tasksOf(st), open: open ? pubEntry(open, now) : null,
         recent: mine.filter((e) => e.end).slice(0, 12).map((e) => pubEntry(e, now)),
         weekMs, now,
       });
@@ -176,16 +179,20 @@ module.exports = async function (context, req) {
     const b = req.body && typeof req.body === "object" ? req.body : {};
     const loc = cleanLoc(b.loc);
     const note = clean(b.note, 500);
+    const GPS_MSG = "Staðsetning er skilyrði fyrir stimplun hjá þér. Leyfðu staðsetningu fyrir þessa síðu í símanum og reyndu aftur.";
 
     if (action === "inn") {
+      if (!loc && needGps(st, w)) throw new UErr(400, GPS_MSG);
       if (await findOpen()) throw new UErr(409, "Þú ert þegar skráð(ur) inn – hættu fyrst á fyrra verkefni");
       const projects = await projectList(st);
       const p = projects.find((x) => x.id === String(b.pid || ""));
       if (!p) throw new UErr(400, "Veldu verkefni");
+      let task = clean(b.task, 40);
+      if (task && !tasksOf(st).includes(task)) task = "";
       const e = {
         id: uid(), wid, wname: w.name, wco: w.company || "", pid: p.id, pname: p.name,
         start: now, startLoc: loc, startDist: loc && p.lat != null ? dist(loc, p) : null, radius: p.lat != null ? p.radius : null,
-        end: null, endLoc: null, endDist: null, breaks: [], note, status: "opin", createdAt: now, updatedAt: now, src: "starfsmadur",
+        end: null, endLoc: null, endDist: null, breaks: [], note, task, status: "opin", createdAt: now, updatedAt: now, src: "starfsmadur",
       };
       await updateJson(fileOf(cm), (d) => { d.entries = d.entries || {}; d.entries[e.id] = e; return d; }, emptyMonth);
       context.res = json(200, { ok: true, open: pubEntry(e, now) });
@@ -203,10 +210,17 @@ module.exports = async function (context, req) {
         if (action === "hle") {
           if (ob) ob.e = now; else e.breaks.push({ s: now, e: null });
         } else {
-          if (ob) ob.e = now;
-          e.end = now; e.endLoc = loc;
+          let endAt = now, manual = false;
+          const want = +b.endAt;
+          if (want && isFinite(want)) {
+            if (want <= e.start + 60000 || want > now) throw new UErr(400, "Lokatíminn verður að vera eftir að þú byrjaðir og ekki seinna en núna");
+            endAt = Math.round(want); manual = true;
+          }
+          if (!manual && !loc && needGps(st, w)) throw new UErr(400, GPS_MSG);
+          e.breaks = e.breaks.filter((x) => x.s < endAt).map((x) => (!x.e || x.e > endAt ? { ...x, e: endAt } : x));
+          e.end = endAt; e.endLoc = manual ? null : loc; if (manual) e.endManual = true;
           const P = (st.projects || {})[e.pid];
-          e.endDist = loc && P && P.lat != null ? dist(loc, P) : null;
+          e.endDist = e.endLoc && P && P.lat != null ? dist(e.endLoc, P) : null;
           if (note) e.note = e.note ? e.note + "\n" + note : note;
           e.status = "lokid";
         }
