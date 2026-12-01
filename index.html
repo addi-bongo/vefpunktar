@@ -160,6 +160,10 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .mres-l{font-size:12px;color:var(--mut);font-weight:600}.mres-v{font-size:22px;font-weight:800;color:var(--acc)}.mres-h{font-size:12px;color:var(--mut)}
 .mdet{margin:6px 0;font-size:13px}.mdet summary{color:var(--acct);font-weight:600;cursor:pointer;margin-bottom:6px}
 .mdone{width:100%;margin:8px 0 2px}
+.accl{max-height:42vh}.accr{border-top:1px solid var(--line);padding:4px 0}.accr>button{width:100%;text-align:left;border:0;background:none;padding:9px 4px;font-weight:600}
+.accr.on>button{color:var(--acct)}.acchs{display:flex;flex-wrap:wrap;gap:6px;padding:0 4px 8px 26px}
+.acch{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600;color:var(--mut)}.acch.on{background:#e8eef8;border-color:var(--acc);color:var(--acct)}
+.acct{width:100%;text-align:left;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:10px 12px;margin-top:4px}.acct.on{border-color:#16a34a;background:#f0fdf4}
 .wpick{max-height:50vh;overflow:auto}.wpick button.on{background:#e8eef8}.wpick small{color:var(--mut);font-weight:400}
 .stpill{border:0;border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px;color:#fff;cursor:pointer}
 .stchip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
@@ -1357,7 +1361,7 @@ const tProjByName=n=>tProjAll().find(p=>p.name===n)||tAll().map(e=>({id:e.pid,na
 const tFilt=()=>{const[a,b]=tRange();return tAll().filter(e=>e.start>=a&&e.start<b&&(!tFw||e.wid===tFw)&&(!tFp||e.pid===tFp))};
 function renderTimar(){
   const v=$('#view'),sc=v.scrollTop;
-  let h=`<div class="wrap"><h2>Tímaskráning</h2><div class="tabs">${[['yfirlit','Yfirlit'],['starfsmenn','Starfsmenn'],['verkefni','Verkstaðir']].map(([k,l])=>`<button data-tt="${k}" class="${tTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  let h=`<div class="wrap"><h2>Tímaskráning</h2><div class="tabs">${[['yfirlit','Yfirlit'],['starfsmenn','Notendur'],['verkefni','Verkstaðir']].map(([k,l])=>`<button data-tt="${k}" class="${tTab===k?'on':''}">${l}</button>`).join('')}</div>`;
   h+=tTab==='yfirlit'?tYfirlitHTML():tTab==='starfsmenn'?tStarfsHTML():tVerkHTML();
   v.innerHTML=h+'</div>';v.scrollTop=sc;
 }
@@ -1385,7 +1389,7 @@ function tYfirlitHTML(){
 }
 function tStarfsHTML(){
   const W=Object.entries(tSt.workers).filter(([,w])=>!w.deleted).sort((a,b)=>a[1].name.localeCompare(b[1].name,'is')),open=new Set(tAll().filter(e=>!e.end).map(e=>e.wid));
-  return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar (nema þeir sem eru undanþegnir).':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver starfsmaður fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá. Ekki þarf netfang eða aðgang hjá Armaþingi – virkar líka fyrir verktaka.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#141414'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([w.company,w.phone,w.email].filter(Boolean).join(' · ')||'—')}${w.active===false?' · óvirkur':''}${tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr starfsmaður</button>`;
+  return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar (nema þeir sem eru undanþegnir).':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver notandi fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá – starfsmenn, undirverktakar og verkkaupar. Þú velur hvort hann stimplar sig inn og hvaða verk og gögn hann sér. Ekki þarf netfang eða aðgang hjá Armaþingi.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#141414'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([UKN[w.kind||'starfsmadur'],w.company,w.phone].filter(Boolean).join(' · '))}${w.clock===false?' · án tímaskráningar':''}${Object.keys(w.access||{}).length?` · 🏗️ ${Object.keys(w.access).length} verk`:''}${w.active===false?' · óvirkur':''}${w.clock!==false&&tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr notandi</button>`;
 }
 function tVerkHTML(){
   return`<div class="card rows" style="margin-bottom:14px"><div class="row" data-tasks="1"><div class="ico">🧰</div><div class="grow"><b>Verkþættir</b><small>${esc(tTasks().join(' · '))}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{};return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
@@ -1443,9 +1447,38 @@ async function tCsv(){
   const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;document.body.appendChild(el);el.click();el.remove();toast('Skráin '+name+' var sótt');
 }
 const tUrl=t=>location.origin+'/t/'+t;
+const UKN={starfsmadur:'Starfsmaður',verkstjori:'Verkstjóri',undirverktaki:'Undirverktaki',verkkaupi:'Verkkaupi'};
+const accDef=k=>k==='verkkaupi'?{edit:false,docs:false,tl:true}:{edit:true,docs:true,tl:true};
+async function wAccess(id,isNew){
+  const w=tSt.workers[id];if(!w)return false;
+  if(!tProjects.length)try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){}
+  const S0={kind:w.kind||'starfsmadur',clock:w.clock!==false,acc:JSON.parse(JSON.stringify(w.access||{}))};const dlg=$('#dlg'),b=$('#dbox');
+  const chip=(pid,k,l)=>`<button class="acch${S0.acc[pid][k]?' on':''}" data-ap="${esc(pid)}" data-ak="${k}">${S0.acc[pid][k]?'✓ ':''}${l}</button>`;
+  const draw=()=>{const n=Object.keys(S0.acc).length;b.innerHTML=`<h4>${isNew?'Aðgangur fyrir ':''}${esc(w.name)}</h4>
+    <div class="fl" style="margin:8px 0 4px">Tegund notanda</div><div class="seg wseg">${Object.entries(UKN).map(([k,l])=>`<button data-uk="${k}" class="${S0.kind===k?'on':''}" style="${S0.kind===k?'background:var(--acc)':''}">${l}</button>`).join('')}</div>
+    <button class="acct${S0.clock?' on':''}" data-uc="1">⏱ Tímaskráning: <b>${S0.clock?'Á – stimplar sig inn og út':'Af'}</b></button>
+    <div class="fl" style="margin:12px 0 4px">Verk sem notandinn sér (${n})</div>
+    <div class="wpick accl">${tProjects.length?tProjects.map(p=>{const on=!!S0.acc[p.id];return`<div class="accr${on?' on':''}"><button data-apr="${esc(p.id)}">${on?'☑':'☐'} ${esc(p.name)}</button>${on?`<div class="acchs">${chip(p.id,'edit','Merkja punkta og myndir')}${chip(p.id,'docs','Önnur skjöl')}${chip(p.id,'tl','Tímalína og dagbók')}</div>`:''}</div>`}).join(''):'<p class="dmut">Engin verkefni í þessu svæði.</p>'}</div>
+    <p style="font-size:12px;color:var(--mut);margin:8px 0 0">Teikningar og punktar sjást alltaf í verkum sem eru valin. Notandinn sér ekkert annað í SharePoint.</p>
+    <div class="dbtns"><button class="btn ghost" data-ux="0">Hætta við</button><button class="btn" data-ux="1">Vista</button></div>`};
+  draw();dlg.classList.add('open');
+  const res=await new Promise(done=>{dlg.onclick=ev=>{const t=ev.target;let el;
+    if(t===dlg)return;
+    if(el=t.closest('[data-uk]')){const k=el.dataset.uk;if(k!==S0.kind){S0.kind=k;S0.clock=['starfsmadur','verkstjori'].includes(k)}return draw()}
+    if(t.closest('[data-uc]')){S0.clock=!S0.clock;return draw()}
+    if(el=t.closest('[data-apr]')){const pid=el.dataset.apr;if(S0.acc[pid])delete S0.acc[pid];else S0.acc[pid]=accDef(S0.kind);return draw()}
+    if(el=t.closest('[data-ak]')){const a=S0.acc[el.dataset.ap];if(a){a[el.dataset.ak]=!a[el.dataset.ak]}return draw()}
+    if(el=t.closest('[data-ux]')){dlg.classList.remove('open');dlg.onclick=null;done(el.dataset.ux==='1')}}});
+  if(!res)return isNew?undefined:false;
+  if(!S0.clock&&!Object.keys(S0.acc).length&&!await ask({title:'Enginn aðgangur?',text:'Notandinn hefur hvorki tímaskráningu né aðgang að verki. Vista samt?',ok:'Vista samt'}))return false;
+  await tUpdate('stillingar.json',d=>{const x=d.workers&&d.workers[id];if(x){x.kind=S0.kind;x.clock=S0.clock;x.access=S0.acc;x.updatedAt=Date.now()}return d},tStInit);
+  await tReload();toast('Aðgangur vistaður');return true;
+}
 function tSendLink(id){
   const w=tSt.workers[id];if(!w||!w.token)return;const url=tUrl(w.token);
-  const msg=`Hæ ${w.name.split(' ')[0]}, hér er þinn tengill fyrir tímaskráningu hjá Armaþingi:\n${url}\nOpnaðu hann í símanum og veldu „Bæta á heimaskjá“ (Add to Home Screen) svo hann sé alltaf við höndina.`;
+  const nv=Object.keys(w.access||{}).length,ck=w.clock!==false;
+  const what=ck&&nv?'til að stimpla þig inn og út og skoða verkin þín':ck?'fyrir tímaskráningu':'þar sem þú getur fylgst með verkinu og séð teikningar og gögn';
+  const msg=`Hæ ${w.name.split(' ')[0]}, hér er þinn tengill hjá Armaþingi ${what}:\n${url}\nOpnaðu hann í símanum og veldu „Bæta á heimaskjá“ (Add to Home Screen) svo hann sé alltaf við höndina.`;
   const L=[{label:'📋 Afrita tengil',fn:async()=>{try{await navigator.clipboard.writeText(url);toast('Tengill afritaður')}catch(e){toast(url,10000)}}},{label:'📋 Afrita skilaboð með tengli',fn:async()=>{try{await navigator.clipboard.writeText(msg);toast('Skilaboð afrituð')}catch(e){toast(url,10000)}}}];
   if(navigator.share)L.unshift({label:'📤 Deila…',fn:()=>navigator.share({title:'Tímaskráning – Armaþing',text:msg}).catch(()=>{})});
   if(w.phone)L.push({label:'💬 SMS til '+w.phone,fn:()=>{location.href=`sms:${w.phone.replace(/[^\d+]/g,'')}?&body=${encodeURIComponent(msg)}`}});
@@ -1456,18 +1489,19 @@ function tSendLink(id){
 async function tEditWorker(id){
   const w=id?tSt.workers[id]:{};
   const cos=sortCos([...new Set([...people().map(([,x])=>x.company),...Object.values(tSt.workers).map(x=>x.company)].filter(Boolean))]);
-  const r=await ask({title:id?'Breyta starfsmanni':'Nýr starfsmaður',text:id?'':'Starfsmaðurinn fær persónulegan tengil til að stimpla sig inn og út.',fields:[{label:'Nafn',value:w.name||'',ph:'t.d. Jón Jónsson',list:id?null:people().map(([,p])=>p.name)},{label:'Fyrirtæki',value:w.company||(id?'':'Armaþing ehf'),list:cos},{label:'Sími',type:'tel',value:w.phone||''},{label:'Netfang',type:'email',value:w.email||''}],ok:'Vista'});
+  const r=await ask({title:id?'Breyta notanda':'Nýr notandi',text:id?'':'Notandinn fær persónulegan tengil. Næst velur þú hvort hann stimplar sig inn og hvaða verk hann sér.',fields:[{label:'Nafn',value:w.name||'',ph:'t.d. Jón Jónsson',list:id?null:people().map(([,p])=>p.name)},{label:'Fyrirtæki',value:w.company||(id?'':'Armaþing ehf'),list:cos},{label:'Sími',type:'tel',value:w.phone||''},{label:'Netfang',type:'email',value:w.email||''}],ok:'Vista'});
   if(!r)return;let[name,company,phone,email]=r;if(!name)return toast('Nafn vantar');
   const per=!id&&people().find(([,p])=>p.name===name);if(per){phone=phone||per[1].phone||'';email=email||per[1].email||'';if(company==='Armaþing ehf'&&per[1].company)company=per[1].company}
   const nid=id||uid(),tok=newToken();
   await tUpdate('stillingar.json',d=>{d.workers=d.workers||{};const cur=d.workers[nid]||{};d.workers[nid]={...cur,name,company,phone,email,token:cur.token||tok,active:cur.active!==false,updatedAt:Date.now(),createdAt:cur.createdAt||Date.now()};return d},tStInit);
-  await tReload();if(!id){toast('Starfsmaður vistaður – sendu honum tengilinn',4000);tSendLink(nid)}else toast('Vistað');
+  await tReload();if(!id){const ok=await wAccess(nid,true);if(ok!==false)tSendLink(nid)}else toast('Vistað');
 }
 function tWorkerMenu(id){
   const w=tSt.workers[id];if(!w)return;
   const upd=fn=>tUpdate('stillingar.json',d=>{d.workers=d.workers||{};if(d.workers[id]){fn(d.workers[id]);d.workers[id].updatedAt=Date.now()}return d},tStInit).then(tReload);
   actions([
     {label:'📨 Senda tengil',fn:()=>tSendLink(id)},
+    {label:`🏗️ Aðgangur og tegund (${UKN[w.kind||'starfsmadur']}${Object.keys(w.access||{}).length?', '+Object.keys(w.access).length+' verk':''})`,fn:()=>wAccess(id)},
     {label:'📊 Sjá tíma',fn:()=>{tFw=id;tTab='yfirlit';renderTimar()}},
     {label:'✎ Breyta upplýsingum',fn:()=>tEditWorker(id)},
     {label:`📍 Staðsetning: ${w.gps==='krafist'?'alltaf skilyrði':w.gps==='valfrjalst'?'valfrjáls (undanþeginn)':'fylgir sjálfgefnu ('+(tSt.gpsAll?'skilyrði':'valfrjáls')+')'}`,fn:()=>actions([{label:'Fylgja sjálfgefnu ('+(tSt.gpsAll?'skilyrði':'valfrjáls')+')',fn:()=>upd(x=>{delete x.gps}).then(()=>toast('Vistað'))},{label:'📍 Staðsetning alltaf skilyrði',fn:()=>upd(x=>{x.gps='krafist'}).then(()=>toast('Staðsetning er nú skilyrði hjá '+w.name))},{label:'Valfrjáls – undanþeginn',fn:()=>upd(x=>{x.gps='valfrjalst'}).then(()=>toast('Vistað'))}])},
