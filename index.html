@@ -178,6 +178,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .fl input:focus,.fl textarea:focus{border-color:var(--acc);background:#fff}
 textarea{resize:vertical;min-height:64px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2>*{min-width:0}
+.shbtns{display:grid;gap:8px;margin-top:12px}.shbtns .btn{display:block;text-align:center;text-decoration:none;width:100%}
 .photos{display:flex;gap:8px;flex-wrap:wrap}
 .photos .ph1{width:72px;height:72px;border-radius:10px;background:#eceef1 center/cover;cursor:pointer;border:1px solid var(--line)}
 .photos .addp{width:72px;height:72px;border-radius:10px;border:2px dashed #cfd3da;background:#fff;font-size:22px;color:var(--acct)}
@@ -646,6 +647,7 @@ function renderFolder(reset){
     h+=`<h3>Möppur</h3><div class="card rows">${subs.map(s=>`<div class="row" data-folder="${esc(s.id)}"><div class="ico">📁</div><div class="grow"><b>${esc(s.name)}</b><small>${s.folder.childCount} atriði</small></div><span class="chev">›</span></div>`).join('')}<div class="addrow" data-act="newfolder">＋ Ný mappa</div></div>
     <h3>Teikningar og myndir</h3>`;
     h+=drawingsHTML(draws);
+    if(trail.length>=2)h+=`<button class="btn ghost" data-fshare="1" style="width:100%;margin-top:10px">🔗 Senda viðskiptavini tengil á allar teikningar</button>`;
     if(others.length)h+=`<h3>Önnur skjöl</h3><div class="card rows">${others.map(o=>`<a class="row" href="${esc(o.webUrl)}" target="_blank" rel="noopener"><div class="ico">📎</div><div class="grow"><b>${esc(o.name)}</b><small>Opnast í Office / OneDrive</small></div><span class="chev">↗</span></a>`).join('')}</div>`;
   }else{
     const base=normPath(f.item.parentReference&&f.item.parentReference.path)+'/'+f.item.name+'/';
@@ -784,7 +786,7 @@ $('#menu').onclick=()=>{
   const L=[];const f=curFolder();
   if(view==='folder'){
     if(trail.length===1){if(role!=='pm')L.push({label:'＋ Nýtt verkefni',fn:newFolder});L.push({label:'⇄ Skipta um svæði ('+AR().dir+')',fn:()=>showAreaPick(false)});if(role==='admin')L.push({label:'👥 Aðgangur að appinu',fn:aclEdit})}
-    else L.push({label:'＋ Ný mappa',fn:newFolder},{label:'⬆ Hlaða upp teikningu / mynd',fn:pickSheets},{label:'✎ Endurnefna möppu',fn:renameFolder},{label:'🗑 Eyða möppu',danger:true,fn:deleteFolder});
+    else L.push({label:'🔗 Senda viðskiptavini tengil (allar teikningar)',fn:createFolderShare},{label:'🔗 Tenglar á verki',fn:manageFolderShares},{label:'＋ Ný mappa',fn:newFolder},{label:'⬆ Hlaða upp teikningu / mynd',fn:pickSheets},{label:'✎ Endurnefna möppu',fn:renameFolder},{label:'🗑 Eyða möppu',danger:true,fn:deleteFolder});
     L.push({label:'↗ Opna möppuna í OneDrive',fn:()=>window.open((f.item&&f.item.webUrl)||'#','_blank')});
   }
   if(view==='sheet'&&curSheet){L.push({label:'🔗 Senda viðskiptavini tengil',fn:createShare});const sh=Object.entries((SC.get(curSheet.id)||{d:{}}).d.shares||{}).filter(([,x])=>x.active!==false);if(sh.length)L.push({label:`🔗 Tenglar á teikningu (${sh.length})`,fn:manageShares})}
@@ -821,9 +823,67 @@ async function createShare(){
   const sc=SC.get(it.id);stamp(sc,it);sc.d.shares={...(sc.d.shares||{}),[t]:{title:rec.title,page:pg,createdAt:now,createdBy:rec.createdBy,active:true}};touch(it.id);
   sendShare(rec.title,shareUrl(t));
 }
-async function sendShare(title,u){
-  if(navigator.share){try{await navigator.share({title,text:'Merktu þá glugga sem þarf að skipta út:',url:u});return}catch(e){if(e&&e.name==='AbortError')return}}
-  try{await navigator.clipboard.writeText(u);toast('Tengill afritaður – límdu hann í SMS eða tölvupóst',4000)}catch(e){prompt('Afritaðu tengilinn:',u)}
+const custOf=()=>(isBd()&&trail.length>=3)?bdRec(trail[2].id):{};
+const projRoot=()=>(isBd()&&trail.length>=3)?trail[2]:trail[1];
+/* Gluggi með tenglinum – hver hnappur er nýr smellur, svo síminn leyfir „Deila“ og afritun */
+function sendShare(title,u){
+  const c=custOf(),fn=String(c.cust||'').trim().split(/\s+/)[0]||'';
+  const msg=`Góðan dag${fn?' '+fn:''}. Hér getur þú merkt þá glugga sem þarf að skipta út: ${u}\n\nKveðja, Armaþing`;
+  const d=$('#dlg'),b=$('#dbox');
+  b.innerHTML=`<h4>Tengill tilbúinn</h4><p style="font-size:13px;margin:0 0 8px">${esc(title)}</p>
+  <input id="shU" readonly value="${esc(u)}" style="width:100%;font-size:13px;padding:9px 10px;border:1px solid var(--line);border-radius:9px;background:#f8f9fb">
+  <div class="shbtns">${navigator.share?'<button class="btn" data-sx="share">📤 Deila… (SMS, Messenger, póstur)</button>':''}
+  <button class="btn ${navigator.share?'ghost':''}" data-sx="copy">📋 Afrita tengil</button>
+  <button class="btn ghost" data-sx="msg">📋 Afrita skilaboð með tengli</button>
+  <a class="btn ghost" href="sms:${encodeURIComponent(c.phone||'')}?&body=${encodeURIComponent(msg)}">💬 SMS${c.phone?' til '+esc(c.phone):''}</a>
+  <a class="btn ghost" href="mailto:${esc(c.email||'')}?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(msg)}">✉️ Tölvupóstur${c.email?' til '+esc(c.email):''}</a>
+  <a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener">👁 Skoða eins og viðskiptavinur</a></div>
+  <div class="dbtns"><button class="btn ghost" data-sx="x">Loka</button></div>`;
+  d.classList.add('open');
+  const copy=async(txt,ok)=>{try{await navigator.clipboard.writeText(txt);toast(ok,3500)}catch(e){const i=$('#shU');i.value=txt;i.select();try{document.execCommand('copy');toast(ok,3500)}catch(x){toast('Haltu fingri á tenglinum og veldu Afrita',5000)}i.value=u}};
+  d.onclick=async e=>{if(e.target===d){d.classList.remove('open');d.onclick=null;return}
+    const x=e.target.closest('[data-sx]');if(!x)return;const k=x.dataset.sx;
+    if(k==='x'){d.classList.remove('open');d.onclick=null}
+    else if(k==='share'){try{await navigator.share({title,text:msg.replace(u,'').replace(/\s*:\s*\n/,':\n'),url:u})}catch(err){if(!err||err.name!=='AbortError')copy(u,'Tengill afritaður – límdu hann í skilaboð')}}
+    else if(k==='copy')copy(u,'Tengill afritaður – límdu hann í SMS eða tölvupóst');
+    else if(k==='msg')copy(msg,'Skilaboð afrituð – límdu þau í SMS eða tölvupóst')};
+}
+/* Tengill á allar teikningar verks */
+async function projDrawings(){const root=projRoot(),out=[];const walk=async(id,dp,pre)=>{for(const x of await children(id)){if(x.folder){if(dp<3&&!hidden(x))await walk(x.id,dp+1,pre+x.name+' › ')}else if(isDrawing(x))out.push({it:x,pre})}};if(root)await walk(root.id,0,'');return out}
+async function createFolderShare(){
+  const root=projRoot();if(!root)return;toast('Sæki teikningar…',8000);
+  const cand=[];
+  for(const{it,pre}of await projDrawings()){const rec=await loadSc(it.id);const by=new Map();for(const[,p]of livePins(rec.d)){const g=p.page||1;by.set(g,(by.get(g)||0)+1)}
+    for(const[pg,n]of[...by].sort((a,b)=>a[0]-b[0]))cand.push({it,pg,n,name:pre+it.name.replace(/\.[^.]+$/,'')+(isPdf(it)&&(by.size>1||pg>1)?' · bls. '+pg:'')})}
+  if(!cand.length)return toast('Engar teikningar með punktum fundust. Opnaðu teikningu og settu punkt á hvern glugga.',6000);
+  const on=new Set(cand.map((_,i)=>i));let ttl=root.name+' – gluggaskipti';
+  const pick=await new Promise(done=>{const d=$('#dlg'),b=$('#dbox');
+    const draw=()=>{b.innerHTML=`<h4>Senda viðskiptavini tengil</h4><p style="font-size:13px">Viðskiptavinurinn fær einn tengil og flettir á milli teikninganna.</p>
+      <label class="fl">Fyrirsögn sem viðskiptavinur sér<input id="shT" value="${esc(ttl)}"></label>
+      <div class="fl" style="margin-top:10px">Teikningar (${on.size} af ${cand.length})</div>
+      <div class="card rows" style="margin:4px 0 0;max-height:44vh;overflow:auto">${cand.map((c,i)=>`<div class="row" data-ci="${i}" style="cursor:pointer"><div class="ico">${on.has(i)?'☑️':'⬜'}</div><div class="grow"><b>${esc(c.name)}</b><small>${c.n} ${c.n===1?'gluggi':'gluggar'}</small></div></div>`).join('')}</div>
+      <div class="dbtns"><button class="btn ghost" data-cx="0">Hætta við</button><button class="btn" data-cx="1"${on.size?'':' disabled'}>Búa til tengil</button></div>`};
+    draw();d.classList.add('open');b.oninput=e=>{if(e.target.id==='shT')ttl=e.target.value};
+    d.onclick=e=>{let el;if(e.target===d){d.classList.remove('open');d.onclick=null;b.oninput=null;return done(null)}
+      if(el=e.target.closest('[data-ci]')){const i=+el.dataset.ci;on.has(i)?on.delete(i):on.add(i);return draw()}
+      if(el=e.target.closest('[data-cx]')){d.classList.remove('open');d.onclick=null;b.oninput=null;done(el.dataset.cx==='1'?cand.filter((_,i)=>on.has(i)):null)}}});
+  if(!pick||!pick.length)return;
+  const title=ttl.trim()||root.name,t=newToken(),dir=await shareDir(),now=Date.now(),sheets=[];
+  for(let k=0;k<pick.length;k++){const c=pick[k];toast(`Undirbý teikningu ${k+1} af ${pick.length}…`,30000);
+    const img=await pageImage(c.it,c.pg),im=await loadImg(img.url),s=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));
+    const cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*s);cv.height=Math.round(im.naturalHeight*s);const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,cv.width,cv.height);x.drawImage(im,0,0,cv.width,cv.height);
+    await gj(`${D()}/items/${dir.id}:/${t}-${k}.jpg:/content`,{method:'PUT',headers:{'Content-Type':'image/jpeg'},body:await toBlob(cv,'image/jpeg',.85)});
+    sheets.push({fileId:c.it.id,page:c.pg,sheet:c.name.split(' › ').pop(),w:cv.width,h:cv.height})}
+  const rec={token:t,v:2,title,sheets,folderId:root.id,folder:root.name,active:true,createdAt:now,createdBy:me.name||me.email};
+  await gj(`${D()}/items/${dir.id}:/${t}.json:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(rec)});
+  for(const c of pick){const sc=SC.get(c.it.id);if(!sc||(sc.d.shares&&sc.d.shares[t]))continue;stamp(sc,c.it);sc.d.shares={...(sc.d.shares||{}),[t]:{title,page:c.pg,multi:true,n:sheets.length,createdAt:now,createdBy:rec.createdBy,active:true}};touch(c.it.id)}
+  toast('Tengill tilbúinn',2000);sendShare(title,shareUrl(t));
+}
+async function manageFolderShares(){
+  toast('Sæki tengla…',5000);const m=new Map();
+  for(const{it}of await projDrawings()){const rec=await loadSc(it.id);for(const[t,x]of Object.entries(rec.d.shares||{}))if(x.active!==false&&!m.has(t))m.set(t,x)}
+  const sh=[...m].sort((a,b)=>b[1].createdAt-a[1].createdAt);if(!sh.length)return toast('Engir opnir tenglar á þessu verki');
+  actions(sh.flatMap(([t,x])=>[{label:`🔗 ${x.title}${x.multi?` (${x.n} teikningar)`:''} · ${fmt(x.createdAt)}`,fn:()=>sendShare(x.title,shareUrl(t))},{label:'   ⛔ Loka þessum tengli',danger:true,fn:()=>closeShare(t)}]));
 }
 function manageShares(){
   const sc=SC.get(curSheet.id);const sh=Object.entries(sc.d.shares||{}).filter(([,x])=>x.active!==false).sort((a,b)=>b[1].createdAt-a[1].createdAt);
@@ -833,7 +893,7 @@ async function closeShare(t){
   const ok=await ask({title:'Loka tengli?',text:'Viðskiptavinur getur þá ekki lengur opnað teikninguna. Merkingar sem þegar hafa borist haldast.',ok:'Loka tengli',danger:true});if(!ok)return;
   const dir=await shareDir();const it=await gj(`${D()}/items/${dir.id}:/${t}.json`);const d=await (await fetch(it['@microsoft.graph.downloadUrl'])).json();d.active=false;d.closedAt=Date.now();
   await gj(`${D()}/items/${dir.id}:/${t}.json:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
-  const sc=SC.get(curSheet.id);if(sc.d.shares&&sc.d.shares[t]){sc.d.shares={...sc.d.shares,[t]:{...sc.d.shares[t],active:false}};touch(curSheet.id)}
+  for(const[id,sc]of SC)if(id!==PEOPLE_ID&&sc&&sc.d&&sc.d.shares&&sc.d.shares[t]){sc.d.shares={...sc.d.shares,[t]:{...sc.d.shares[t],active:false}};touch(id)}
   toast('Tenglinum hefur verið lokað');
 }
 async function newFolder(){
@@ -1394,8 +1454,8 @@ function bdBarHTML(id){
   bdLoad(false);const r=bdRec(id),s=bdSt(id);
   return`<div class="card dpad" style="margin:0 0 10px"><div class="stbar" style="margin:0 0 8px">Verkbeiðni ${Object.entries(BDS).filter(([k])=>k!=='samthykkt').map(([k,[l,c]])=>`<button class="stpill" data-bds="${k}" style="background:${s===k?c:'#e5e7eb'};color:${s===k?'#fff':'var(--mut)'}">${l}</button>`).join('')}</div>
   <div style="font-size:14px;line-height:1.5"><b>${esc(r.cust||'Enginn viðskiptavinur skráður')}</b>${r.phone?` · <a class="dlink" href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:''}${r.email?` · <a class="dlink" href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:''}${r.addr?`<br>📍 ${esc(r.addr)}`:''}${r.desc?`<br><span class="dmut">${esc(r.desc)}</span>`:''}</div>
-  <p class="dmut" style="font-size:12px;margin:8px 0 0">Settu teikningu inn undir Skjöl, opnaðu hana og veldu ⋯ → 🔗 Senda viðskiptavini tengil.</p>
-  <div class="row2" style="margin-top:10px"><button class="btn ghost" data-bdedit="1">✎ Breyta</button><button class="btn" data-bdok="1">✓ Samþykkt → Verkefni</button></div></div>`;
+  <button class="btn ghost" data-fshare="1" style="width:100%;margin-top:10px">🔗 Senda kúnna tengil á teikningarnar</button>
+  <div class="row2" style="margin-top:8px"><button class="btn ghost" data-bdedit="1">✎ Breyta</button><button class="btn" data-bdok="1">✓ Samþykkt → Verkefni</button></div></div>`;
 }
 function bdOpen(it){trail=trail.slice(0,1).concat([{id:bdDir.id,name:'Verkbeiðnir',item:bdDir}]);folderTab='skjol';openFolder(1,it)}
 const bdFields=(r,name)=>[{label:'Heiti verks',value:name||'',ph:'t.d. Hverfisgata 12 – gluggaskipti'},{label:'Viðskiptavinur',value:r.cust||'',ph:'Nafn'},{label:'Sími',value:r.phone||'',type:'tel'},{label:'Netfang',value:r.email||'',type:'email'},{label:'Heimilisfang verks',value:r.addr||''},{label:'Lýsing',value:r.desc||'',ph:'t.d. 8 gluggar, 2 hurðir'}];
@@ -1431,6 +1491,7 @@ $('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
   if(el=t.closest('[data-bds]')){await bdSave(curFolder().id,{status:el.dataset.bds});toast('Staða: '+BDS[el.dataset.bds][0]);return renderFolder(false)}
   if(t.closest('[data-bdedit]'))return bdEdit();
   if(t.closest('[data-bdok]'))return bdApprove();
+  if(t.closest('[data-fshare]'))return createFolderShare();
 }));
 $('#view').addEventListener('change',ev=>{const s=ev.target.closest('[data-tlshow]');if(!s)return;tlShow=s.value;ls.set('vp_tlshow',tlShow);renderFolder(false)});
 
