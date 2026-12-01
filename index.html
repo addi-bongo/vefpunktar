@@ -1204,8 +1204,14 @@ function tlWhen(x){const n=tlDays(x.date);if(x.done)return['✓ lokið','ok'];if
 function tlWarn(pid){const L=tlItems(pid),g=L.filter(x=>x.type==='gluggar'),u=L.filter(x=>x.type==='upphaf');if(!g.length||!u.length)return null;
   const d=Math.round((Date.parse(u[0].date)-Date.parse(g[g.length-1].date))/864e5);
   return d<0?{bad:true,text:`⚠ Gluggar koma ${-d} ${-d===1?'degi':'dögum'} eftir að verk á að hefjast`}:{bad:false,text:d===0?'Gluggar koma sama dag og verk hefst':`✓ Gluggar koma ${d} ${d===1?'degi':'dögum'} áður en verk hefst`}}
+let tlCnt=null,tlCntAt=-1,tlCntL=false;
+function tlCounts(){if(!allScAt){if(!tlCntL){tlCntL=true;loadAllSc().then(()=>{tlCntL=false;if(view==='folder')renderFolder(false)}).catch(()=>{tlCntL=false})}return null}
+  if(tlCnt&&tlCntAt===allScAt)return tlCnt;const m={};for(const[,rec]of SC){if(!rec||!rec.d||!rec.d.path)continue;const pn=projOf(rec.d.path);if(!pn)continue;const c=m[pn]||(m[pn]={gluggi:0,hurd:0,gler:0});for(const[,p]of livePins(rec.d))if(c[p.wKind]!=null)c[p.wKind]++}tlCnt=m;tlCntAt=allScAt;return m}
+const tlPl=(n,a,b)=>n+' '+(n%10===1&&n%100!==11?a:b);
+function tlAutoQty(x){const m=tlCounts();if(!m)return'';const c=m[tlPname(x)]||m[x.pname];if(!c)return'';return[c.gluggi&&tlPl(c.gluggi,'gluggi','gluggar'),c.hurd&&tlPl(c.hurd,'hurð','hurðir'),c.gler&&c.gler+' gler'].filter(Boolean).join(', ')}
+const tlQty=x=>x.type!=='gluggar'?'':(x.qty||tlAutoQty(x));
 function tlRow(x,showProj){const t=TLT[x.type]||TLT.annad,[w,c]=tlWhen(x),d=new Date(x.date+'T12:00:00');
-  const sub=[showProj?tlPname(x):'',x.label?t[1]:'',x.note||''].filter(Boolean).join(' · ');
+  const sub=[showProj?tlPname(x):'',x.label?t[1]:'',tlQty(x),x.note||''].filter(Boolean).join(' · ');
   return`<div class="row${x.done?' tldone':''}" data-tlitem="${esc(x.id)}"><div class="tld" style="border-color:${t[2]}"><b>${d.getDate()}</b><span>${tDS[d.getDay()]}</span></div><div class="grow"><b>${t[0]} ${esc(x.label||t[1])}</b>${sub?`<small>${esc(sub)}</small>`:''}</div><span class="tchip ${c}">${esc(w)}</span></div>`}
 function tlAgenda(L,showProj){let h='',cur='';for(const x of L){const m=x.date.slice(0,7);if(m!==cur){if(cur)h+='</div>';cur=m;const d=new Date(x.date+'T12:00:00');h+=`<h3>${tML[d.getMonth()]} ${d.getFullYear()}</h3><div class="card rows">`}h+=tlRow(x,showProj)}return h?h+'</div>':''}
 function tlGantt(L){
@@ -1219,7 +1225,7 @@ function tlGantt(L){
     const u=G.find(x=>x.type==='upphaf'),l=[...G].reverse().find(x=>x.type==='lok');let bar='';
     if(u||l){const s0=u?u.date:G[0].date,e0=l?l.date:G[G.length-1].date;if(e0>s0)bar=`<div class="tlbar" style="left:${pc(s0)};width:calc(${pc(e0)} - ${pc(s0)})"></div>`}
     const w=tlWarn(pid);
-    return`<div class="tlg-r" data-tlproj="${esc(pid)}"><div class="tlg-n">${w&&w.bad?'⚠ ':''}${esc(tlPname(G[0]))}</div><div class="tlg-t">${grid(false)}${bar}${G.map(x=>{const t=TLT[x.type]||TLT.annad;return`<span class="tlm${x.type==='gluggar'?' dia':''}${x.done?' done':''}" style="left:${pc(x.date)};background:${t[2]}" title="${esc(t[1]+' · '+fmtDue(x.date))}"></span>`}).join('')}</div></div>`}).join('');
+    return`<div class="tlg-r" data-tlproj="${esc(pid)}"><div class="tlg-n">${w&&w.bad?'⚠ ':''}${esc(tlPname(G[0]))}</div><div class="tlg-t">${grid(false)}${bar}${G.map(x=>{const t=TLT[x.type]||TLT.annad;return`<span class="tlm${x.type==='gluggar'?' dia':''}${x.done?' done':''}" style="left:${pc(x.date)};background:${t[2]}" title="${esc(t[1]+' · '+fmtDue(x.date)+(tlQty(x)?' · '+tlQty(x):''))}"></span>`}).join('')}</div></div>`}).join('');
   return`<div class="card tlg"><div class="tlg-r tlg-h"><div class="tlg-n"></div><div class="tlg-t">${grid(true)}</div></div>${rows}<div class="tlg-leg">${Object.entries(TLT).map(([k,t])=>`<span><i class="${k==='gluggar'?'dia':''}" style="background:${t[2]}"></i>${t[1]}</span>`).join('')}<span><i style="background:#e5484d;width:2px;border-radius:0"></i>Í dag</span></div></div>`}
 function tlRootHTML(){tlLoad(false);if(!tlD)return'<div class="empty"><span class="spin"></span><br>Sæki tímalínu…</div>';
   const today=isoDay(Date.now()),all=tlItems();
@@ -1243,10 +1249,10 @@ function tlDashHTML(){tlLoad(false);if(!tlD)return'';const today=isoDay(Date.now
   return`<h3>Á tímalínu næstu 14 daga</h3>`+(L.length?`<div class="card rows">${L.slice(0,10).map(x=>tlRow(x,true)).join('')}<div class="addrow" data-rtab="timalina">Opna tímalínu ›</div></div>`
     :`<div class="card dpad"><span class="dmut">${tlItems().length?'Ekkert á dagskrá næstu 14 daga.':'Skráðu gluggaafhendingar og upphaf verka.'}</span> <a class="dlink" data-rtab="timalina">Opna tímalínu ›</a></div>`)}
 async function tlEdit(id,type,pid,pname){if(!tlD)return;const x=id?tlD.items[id]:{type,pid,pname};if(!x)return;const t=TLT[x.type]||TLT.annad;
-  const r=await ask({title:(id?'Breyta – ':'')+t[0]+' '+t[1],text:id?tlPname(x):pname,fields:[{label:'Dagsetning',type:'date',value:x.date||''},{label:'Lýsing',value:x.label||'',ph:x.type==='gluggar'?'t.d. Gluggar frá birgja – 14 stk':x.type==='upphaf'?'t.d. Niðurrif og gluggaskipti hefjast':x.type==='lok'?'t.d. Afhending til verkkaupa':'t.d. Vinnupallar settir upp'},{label:'Athugasemd',value:x.note||''}],ok:'Vista'});
-  if(!r)return;const[date,label,note]=r;if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return toast('Veldu dagsetningu');
+  const r=await ask({title:(id?'Breyta – ':'')+t[0]+' '+t[1],text:id?tlPname(x):pname,fields:[{label:'Dagsetning',type:'date',value:x.date||''},{label:'Lýsing',value:x.label||'',ph:x.type==='gluggar'?'t.d. Gluggar frá birgja – 14 stk':x.type==='upphaf'?'t.d. Niðurrif og gluggaskipti hefjast':x.type==='lok'?'t.d. Afhending til verkkaupa':'t.d. Vinnupallar settir upp'},{label:'Athugasemd',value:x.note||''},...(x.type==='gluggar'?[{label:'Fjöldi (tómt = talið sjálfkrafa af teikningum)',value:x.qty||'',ph:tlAutoQty({...x,pname:x.pname||pname})||'t.d. 14 gluggar, 2 hurðir'}]:[])],ok:'Vista'});
+  if(!r)return;const[date,label,note,qty]=r;if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return toast('Veldu dagsetningu');
   const nid=id||uid(),now=Date.now();
-  tlD=await jUpdate('timalina','allt.json',d=>{d.items=d.items||{};const c=d.items[nid]||{};d.items[nid]={...c,id:nid,pid:x.pid,pname:pname||c.pname||x.pname,type:x.type,date,label,note,done:c.done||false,by:c.by||me.name||me.email,createdAt:c.createdAt||now,updatedAt:now};return d},tlInit);
+  tlD=await jUpdate('timalina','allt.json',d=>{d.items=d.items||{};const c=d.items[nid]||{};d.items[nid]={...c,id:nid,pid:x.pid,pname:pname||c.pname||x.pname,type:x.type,date,label,note,qty:x.type==='gluggar'?(qty||'').trim():(c.qty||''),done:c.done||false,by:c.by||me.name||me.email,createdAt:c.createdAt||now,updatedAt:now};return d},tlInit);
   toast('Vistað á tímalínu');if(view==='folder')renderFolder(false)}
 async function tlSave(id,patch){tlD=await jUpdate('timalina','allt.json',d=>{const c=d.items&&d.items[id];if(c)Object.assign(c,patch,{updatedAt:Date.now(),updatedBy:me.name||me.email});return d},tlInit);if(view==='folder')renderFolder(false)}
 function tlIcs(x){const t=TLT[x.type]||TLT.annad,e=s=>String(s||'').replace(/[\;,]/g,m=>'\\'+m).replace(/\n/g,'\\n');
@@ -1269,7 +1275,7 @@ const stMatch=pid=>{const s=stOf(pid);return stFilt==='allt'?true:stFilt==='virk
 function stFiltHTML(subs){if(!tlD)return'';const c={};for(const x of subs){const s=stOf(x.id);c[s]=(c[s]||0)+1}const act=subs.filter(x=>!['lokid','hafnad'].includes(stOf(x.id))).length;
   return`<div class="stfilt"><button data-stf="virk" class="${stFilt==='virk'?'on':''}">Í gangi ${act}</button>${Object.entries(PST).filter(([k])=>c[k]).map(([k,[l]])=>`<button data-stf="${k}" class="${stFilt===k?'on':''}">${l} ${c[k]}</button>`).join('')}<button data-stf="allt" class="${stFilt==='allt'?'on':''}">Öll ${subs.length}</button></div>`}
 function tlFirst(pid,ty){return tlItems(pid).find(x=>x.type===ty)}
-function tlQHTML(pid){return['gluggar','upphaf'].map(ty=>{const x=tlFirst(pid,ty),t=TLT[ty];return`<button class="tlq${x?'':' empty'}" data-tlq="${ty}">${t[0]} ${x?`${ty==='gluggar'?'Gluggar':'Verk hefst'} <b>${esc(fmtDue(x.date))}</b>`:'＋ '+t[1]}</button>`}).join('')}
+function tlQHTML(pid){return['gluggar','upphaf'].map(ty=>{const x=tlFirst(pid,ty),t=TLT[ty],q=x&&tlQty(x);return`<button class="tlq${x?'':' empty'}" data-tlq="${ty}">${t[0]} ${x?`${ty==='gluggar'?'Gluggar':'Verk hefst'} <b>${esc(fmtDue(x.date))}</b>${q?`<small style="display:block;color:var(--mut)">${esc(q)}</small>`:''}`:'＋ '+t[1]}</button>`}).join('')}
 function stBarHTML(pid){tlLoad(false);if(!tlD)return'';const s=stOf(pid),w=tlWarn(pid);return`<div class="stbar">Staða verks <button class="stpill" data-stage style="background:${s?PST[s][1]:'#9ca3af'}">${s?PST[s][0]:'Engin staða'} ▾</button></div><div class="stbar">${tlQHTML(pid)}</div>${w?`<div class="tlwarn${w.bad?' bad':''}" style="margin:0 0 8px;font-size:13px;padding:7px 10px">${esc(w.text)}</div>`:''}`}
 function stPick(pid){actions([...Object.entries(PST).map(([k,[l]])=>({label:(stOf(pid)===k?'● ':'')+l,fn:()=>stSet(pid,k)})),{label:'Engin staða',fn:()=>stSet(pid,'')}])}
 async function stSet(pid,s){tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};d.stages[pid]={s,at:Date.now(),by:me.name||me.email};return d},tlInit);toast(s?'Staða: '+PST[s][0]:'Staða fjarlægð');if(view==='folder')renderFolder(false)}
