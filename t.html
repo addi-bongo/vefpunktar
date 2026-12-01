@@ -84,7 +84,8 @@ function render(){
   const o=S.open,first=(S.worker.name||'').split(' ')[0];
   let h=`<h1>${o?'Í vinnu':'Góðan dag'}${first?', '+esc(first):''}</h1><p class="muted" style="margin:0 0 14px">${dayLong(Date.now()+skew)}</p><div class="err" id="err">${esc(err)}</div>`;
   if(o){
-    h+=`<div class="card"><div class="muted">${esc(o.pname)}</div><div class="timer" id="tm">${dur(o.workedMs)}</div>
+    if(o.workedMs>10*36e5)h+=`<div class="card" style="border-color:#f59e0b;background:#fffbeb"><b>Gleymdirðu að stimpla þig út?</b><p class="muted" style="margin:4px 0 10px">Þú hefur verið skráð(ur) inn síðan ${esc(day(o.start))} kl. ${hm(o.start)}. Ef þú hættir fyrr geturðu skráð hvenær.</p><label><span>Ég hætti kl.</span><input id="endT" type="time" style="width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:12px"></label><button class="big stop" data-a="utkl">Skrá að ég hætti á þessum tíma</button></div>`;
+    h+=`<div class="card"><div class="muted">${esc(o.pname)}${o.task?' · '+esc(o.task):''}</div><div class="timer" id="tm">${dur(o.workedMs)}</div>
       <div>Byrjaði kl. ${hm(o.start)} · ${where(o.startDist,o.radius,o.startLoc)} ${o.onBreak?'<span class="chip brk">☕ Í hléi</span>':''}</div>
       ${o.breaks.length?`<div class="muted" style="margin-top:6px">Hlé: ${o.breaks.map(b=>hm(b.s)+'–'+(b.e?hm(b.e):'…')).join(', ')}</div>`:''}
       <button class="big brk" data-a="hle">${o.onBreak?'▶ Halda áfram':'☕ Byrja hlé'}</button>
@@ -93,12 +94,13 @@ function render(){
   }else{
     const L=sortedProjects();
     h+=`<div class="card"><label><span>Verkefni</span><select id="pid"><option value="">Veldu verkefni…</option>${L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}${here&&p.lat!=null?` (${km(distM(here,p))})`:''}</option>`).join('')}</select></label>
+      ${(S.tasks||[]).length?`<label style="display:block;margin-top:12px"><span>Verkþáttur</span><select id="task"><option value="">Veldu verkþátt (valfrjálst)…</option>${S.tasks.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>`:''}
       <label style="display:block;margin-top:12px"><span>Athugasemd (valfrjálst)</span><textarea id="note"></textarea></label>
       <button class="big go" data-a="inn">▶ Byrja vinnu</button>
-      <p class="muted" style="margin:10px 0 0">${here?`📍 Staðsetning fundin (±${Math.round(here.acc||0)} m)`:'Leyfðu staðsetningu þegar síminn spyr, svo hægt sé að staðfesta að þú sért á verkstað.'}</p></div>`;
+      <p class="muted" style="margin:10px 0 0">${here?`📍 Staðsetning fundin (±${Math.round(here.acc||0)} m)`:S.worker.gps?'<b style="color:#b91c1c">📍 Staðsetning er skilyrði fyrir stimplun hjá þér.</b> Leyfðu staðsetningu þegar síminn spyr. Ef þú hafnaðir áður: iPhone – Stillingar › Persónuvernd › Staðsetning › Safari (eða vafrinn) › „Meðan forritið er í notkun“. Android – haltu fingri á 🔒 við vefslóðina › Heimildir › Staðsetning.':'Leyfðu staðsetningu þegar síminn spyr, svo hægt sé að staðfesta að þú sért á verkstað.'}</p></div>`;
   }
   h+=`<div class="card"><div class="tot"><span>Þessi vika</span><b id="wk">${hrs(S.weekMs)}</b></div></div>`;
-  if(S.recent.length)h+=`<div class="card"><b>Síðustu skráningar</b>${S.recent.map(e=>`<div class="row"><div>${esc(e.pname)}<small>${day(e.start)} · ${hm(e.start)}–${hm(e.end)}${(()=>{const m=Math.round(e.breaks.reduce((s,b)=>s+((b.e||e.end)-b.s),0)/60000);return m?` · hlé ${m} mín`:''})()}</small></div><div style="text-align:right"><b>${hrs(e.workedMs)}</b><small>${e.status==='samthykkt'?'✓ Samþykkt':'Óyfirfarið'}</small></div></div>`).join('')}</div>`;
+  if(S.recent.length)h+=`<div class="card"><b>Síðustu skráningar</b>${S.recent.map(e=>`<div class="row"><div>${esc(e.pname)}${e.task?` <span class="muted">· ${esc(e.task)}</span>`:''}<small>${day(e.start)} · ${hm(e.start)}–${hm(e.end)}${(()=>{const m=Math.round(e.breaks.reduce((s,b)=>s+((b.e||e.end)-b.s),0)/60000);return m?` · hlé ${m} mín`:''})()}</small></div><div style="text-align:right"><b>${hrs(e.workedMs)}</b><small>${e.status==='samthykkt'?'✓ Samþykkt':'Óyfirfarið'}</small></div></div>`).join('')}</div>`;
   $('#app').innerHTML=h;
   if(o&&!o.onBreak){const t0=Date.now(),base=o.workedMs,wk=S.weekMs;tick=setInterval(()=>{const d=Date.now()-t0;const tm=$('#tm');if(tm)tm.textContent=dur(base+d);const w=$('#wk');if(w)w.textContent=hrs(wk+d)},15000)}
 }
@@ -107,11 +109,13 @@ document.addEventListener('click',async e=>{
   const note=($('#note')||{}).value||'';
   if(a==='inn'&&!$('#pid').value){err='Veldu verkefni fyrst.';return render()}
   if(a==='ut'&&!confirmStop())return;
-  busy=true;document.querySelectorAll('.big').forEach(x=>x.disabled=true);b.textContent=a==='hle'?'Augnablik…':'Sæki staðsetningu…';
+  let endAt=null;
+  if(a==='utkl'){const v=($('#endT')||{}).value;if(!v){err='Veldu hvenær þú hættir.';return render()}const[hh,mm]=v.split(':').map(Number);const d=new Date(S.open.start);d.setHours(hh,mm,0,0);if(d.getTime()<=S.open.start)d.setDate(d.getDate()+1);endAt=d.getTime();if(endAt>Date.now()+skew){err='Tíminn getur ekki verið í framtíðinni.';return render()}}
+  busy=true;document.querySelectorAll('.big').forEach(x=>x.disabled=true);b.textContent=a==='hle'||a==='utkl'?'Augnablik…':'Sæki staðsetningu…';
   try{
-    const loc=a==='hle'?null:await getLoc();if(loc)here=loc;
-    await api(a,a==='inn'?{pid:$('#pid').value,loc,note}:a==='ut'?{loc,note}:{});
-    if(!loc&&a!=='hle')err='Staðsetning fannst ekki – skráningin var vistuð án hennar.';
+    const loc=a==='hle'||a==='utkl'?null:await getLoc();if(loc)here=loc;
+    await api(a==='utkl'?'ut':a,a==='inn'?{pid:$('#pid').value,task:($('#task')||{}).value||'',loc,note}:a==='ut'?{loc,note}:a==='utkl'?{endAt,note}:{});
+    if(!loc&&a!=='hle'&&a!=='utkl')err='Staðsetning fannst ekki – skráningin var vistuð án hennar.';
     S=await api();
   }catch(x){err=x.message;try{S=await api()}catch(y){}}
   busy=false;render();
