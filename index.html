@@ -147,7 +147,9 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .stfilt{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
 .stfilt button{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--mut)}
 .stfilt button.on{background:#141414;color:#fff;border-color:#141414}
-.stbar{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--mut)}
+.stbar{display:flex;align-items:center;gap:8px;margin:0 0 8px;font-size:13px;color:var(--mut);flex-wrap:wrap}
+.tlq{border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:7px 11px;font-size:13px;color:var(--ink);cursor:pointer}
+.tlq b{color:var(--acc)}.tlq.empty{border-style:dashed;color:var(--mut)}
 .fl{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:12px}
 .fl input,.fl textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fafbfc;outline:0}
 .fl input:focus,.fl textarea:focus{border-color:var(--acc);background:#fff}
@@ -543,7 +545,7 @@ function renderFolder(reset){
     if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
     h+=`<h2>Verkefni</h2><div class="drive">☁️ ${esc(cfg.driveName)} › ${esc(CONFIG.rootFolder)}</div>`;
     tlLoad(false);const SF=stFiltHTML(subs),vis=subs.filter(s=>stMatch(s.id));h+=SF;
-    h+=subs.length?(vis.length?`<div class="card rows">${vis.map(s=>{const st=stOf(s.id);return`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${s.folder.childCount} atriði · breytt ${fmt(Date.parse(s.lastModifiedDateTime))}</small></div>${st?`<span class="stchip" style="background:${PST[st][1]}">${PST[st][0]}</span>`:''}<span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty">Engin verkefni með þessa stöðu.</div>')
+    h+=subs.length?(vis.length?`<div class="card rows">${vis.map(s=>{const st=stOf(s.id);return`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${(()=>{const g=tlFirst(s.id,'gluggar'),u=tlFirst(s.id,'upphaf');return g||u?[g&&'🪟 Gluggar '+fmtDue(g.date),u&&'🚧 Hefst '+fmtDue(u.date)].filter(Boolean).join(' · '):s.folder.childCount+' atriði · breytt '+fmt(Date.parse(s.lastModifiedDateTime))})()}</small></div>${st?`<span class="stchip" style="background:${PST[st][1]}">${PST[st][0]}</span>`:''}<span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty">Engin verkefni með þessa stöðu.</div>')
       :`<div class="empty"><b>Engin verkefni enn</b>Stofnaðu verkefni – það verður að möppu í ${esc(cfg.driveName)}.</div>`;
     h+=`<button class="btn fab" data-act="newfolder">＋ Nýtt verkefni</button>`;
     return v.innerHTML=h+'</div>';
@@ -1181,6 +1183,7 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tlact]'))return tlNewRoot();
   if(el=t.closest('[data-tlproj]'))return tlOpenProj(el.dataset.tlproj);
   if(el=t.closest('[data-stage]'))return stPick(curFolder().id);
+  if(el=t.closest('[data-tlq]')){const f=curFolder(),ty=el.dataset.tlq,x=tlFirst(f.id,ty);return x?tlEdit(x.id):tlEdit(null,ty,f.id,f.name)}
   if(el=t.closest('[data-stf]')){stFilt=el.dataset.stf;ls.set('vp_stfilt',stFilt);if(trail.length===1&&rootTab!=='verkefni'){rootTab='verkefni';ls.set('vp_roottab',rootTab)}return renderFolder(false)}
   if(el=t.closest('[data-dact]')){const a=el.dataset.dact;if(a==='timar')return openTimar();if(a==='svor'){const s=$('#dsvor');if(s)s.scrollIntoView({behavior:'smooth'});return}if(a==='dnew')return dagbokEdit(null);if(a==='enew')return efniEdit(null);if(a==='ecopy')return efniCopy()}
 }));
@@ -1263,7 +1266,9 @@ const stOf=pid=>{const x=tlD&&tlD.stages&&tlD.stages[pid];return x&&PST[x.s]?x.s
 const stMatch=pid=>{const s=stOf(pid);return stFilt==='allt'?true:stFilt==='virk'?!['lokid','hafnad'].includes(s):s===stFilt};
 function stFiltHTML(subs){if(!tlD)return'';const c={};for(const x of subs){const s=stOf(x.id);c[s]=(c[s]||0)+1}const act=subs.filter(x=>!['lokid','hafnad'].includes(stOf(x.id))).length;
   return`<div class="stfilt"><button data-stf="virk" class="${stFilt==='virk'?'on':''}">Í gangi ${act}</button>${Object.entries(PST).filter(([k])=>c[k]).map(([k,[l]])=>`<button data-stf="${k}" class="${stFilt===k?'on':''}">${l} ${c[k]}</button>`).join('')}<button data-stf="allt" class="${stFilt==='allt'?'on':''}">Öll ${subs.length}</button></div>`}
-function stBarHTML(pid){tlLoad(false);if(!tlD)return'';const s=stOf(pid);return`<div class="stbar">Staða verks <button class="stpill" data-stage style="background:${s?PST[s][1]:'#9ca3af'}">${s?PST[s][0]:'Engin staða'} ▾</button></div>`}
+function tlFirst(pid,ty){return tlItems(pid).find(x=>x.type===ty)}
+function tlQHTML(pid){return['gluggar','upphaf'].map(ty=>{const x=tlFirst(pid,ty),t=TLT[ty];return`<button class="tlq${x?'':' empty'}" data-tlq="${ty}">${t[0]} ${x?`${ty==='gluggar'?'Gluggar':'Verk hefst'} <b>${esc(fmtDue(x.date))}</b>`:'＋ '+t[1]}</button>`}).join('')}
+function stBarHTML(pid){tlLoad(false);if(!tlD)return'';const s=stOf(pid),w=tlWarn(pid);return`<div class="stbar">Staða verks <button class="stpill" data-stage style="background:${s?PST[s][1]:'#9ca3af'}">${s?PST[s][0]:'Engin staða'} ▾</button></div><div class="stbar">${tlQHTML(pid)}</div>${w?`<div class="tlwarn${w.bad?' bad':''}" style="margin:0 0 8px;font-size:13px;padding:7px 10px">${esc(w.text)}</div>`:''}`}
 function stPick(pid){actions([...Object.entries(PST).map(([k,[l]])=>({label:(stOf(pid)===k?'● ':'')+l,fn:()=>stSet(pid,k)})),{label:'Engin staða',fn:()=>stSet(pid,'')}])}
 async function stSet(pid,s){tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};d.stages[pid]={s,at:Date.now(),by:me.name||me.email};return d},tlInit);toast(s?'Staða: '+PST[s][0]:'Staða fjarlægð');if(view==='folder')renderFolder(false)}
 $('#view').addEventListener('change',ev=>{const s=ev.target.closest('[data-tlshow]');if(!s)return;tlShow=s.value;ls.set('vp_tlshow',tlShow);renderFolder(false)});
