@@ -51,6 +51,7 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 30px;color:var(--mut);font-s
 <footer>Staðsetning símans er aðeins skráð þegar þú byrjar og hættir, til að staðfesta viðveru á verkstað. Hún er ekki skráð þess á milli. · Armaþing ehf</footer>
 <script>
 "use strict";
+function setArea(){try{const sp=document.querySelector('.top span');if(sp&&S&&S.worker)sp.textContent=(S.worker.area==='bygg'?'Byggingafélag':'Verktakar')+' · Tímaskráning'}catch(e){}}
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const token=(location.pathname.match(/^\/t\/([A-Za-z0-9]{20,40})/)||[])[1]||(new URLSearchParams(location.search).get('t')||'').replace(/[^A-Za-z0-9]/g,'');
@@ -73,7 +74,7 @@ async function api(action,body){
 }
 async function load(){
   if(!token)return fail('Tengillinn er ekki réttur. Notaðu tengilinn sem þú fékkst sendan.');
-  try{S=await api();skew=S.now-Date.now()}catch(e){return fail(e.status===404?'Tengillinn fannst ekki. Hafðu samband við verkstjóra.':e.message)}
+  try{S=await api();setArea();skew=S.now-Date.now()}catch(e){return fail(e.status===404?'Tengillinn fannst ekki. Hafðu samband við verkstjóra.':e.message)}
   render();
   if(!S.open&&!here)getLoc().then(l=>{if(l){here=l;if(!S.open)render()}});
 }
@@ -116,7 +117,7 @@ document.addEventListener('click',async e=>{
     const loc=a==='hle'||a==='utkl'?null:await getLoc();if(loc)here=loc;
     await api(a==='utkl'?'ut':a,a==='inn'?{pid:$('#pid').value,task:($('#task')||{}).value||'',loc,note}:a==='ut'?{loc,note}:a==='utkl'?{endAt,note}:{});
     if(!loc&&a!=='hle'&&a!=='utkl')err='Staðsetning fannst ekki – skráningin var vistuð án hennar.';
-    S=await api();
+    S=await api();setArea();
   }catch(x){err=x.message;try{S=await api()}catch(y){}}
   busy=false;render();
 });
