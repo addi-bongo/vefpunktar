@@ -78,7 +78,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .btn.danger{background:#fff;color:#d23a3f;border:1px solid #f1c4c6}
 .addrow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--acct);font-weight:600;cursor:pointer}
 .tabs{display:flex;gap:4px;background:#e6e8ec;padding:4px;border-radius:12px;margin:4px 0 6px}
-.tabs button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;font-weight:600;color:var(--mut)}
+.tabs button{flex:1;border:0;background:transparent;padding:9px 3px;border-radius:9px;font-weight:600;color:var(--mut);min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
 .chip{border:1px solid var(--line);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:600;color:var(--mut)}
@@ -296,7 +296,7 @@ const GRAPH='https://graph.microsoft.com/v1.0';
 const AUTH=`https://login.microsoftonline.com/${CONFIG.tenant}/oauth2/v2.0`;
 const SCOPES='openid profile offline_access User.Read Files.ReadWrite.All Sites.Read.All';
 const REDIRECT=location.origin+location.pathname;
-const PHOTO_DIR='Myndir punkta',DATA_DIR='_gogn';
+const PHOTO_DIR='Myndir punkta',DATA_DIR='_gogn',BD_DIR='_Verkbeiðnir';
 const AREAS={verktakar:{dir:'Verktakar',name:'Armaþing Verktakar',sub:'VERKTAKAR',col:'#1A4FA0',tdir:'timar'},bygg:{dir:'Byggingafélag',name:'Armaþing Byggingafélag',sub:'BYGGINGAFÉLAG',col:'#141414',tdir:'timar-bygg'}};
 const AREA_DIRS=Object.values(AREAS).map(a=>a.dir);
 let area=AREAS[localStorage.getItem('vp_area')]?localStorage.getItem('vp_area'):'verktakar',topItem=null;
@@ -517,7 +517,7 @@ async function loadAcl(){
 const allowedP=id=>!pmAllow||pmAllow.has(id);
 function showNoAccess(){setHeader('');$('#menu').hidden=true;$('#view').innerHTML=`<div class="center"><span class="logo"><i></i></span><h1>Enginn aðgangur</h1><p>Þú (${esc(me.email)}) hefur ekki fengið aðgang að Verkpunktum. Hafðu samband við stjórnanda hjá Armaþingi.</p><button class="btn" onclick="location.reload()">Reyna aftur</button></div>`}
 async function aclEdit(){
-  const projs=[];try{for(const a of Object.values(AREAS)){const fo=await ensureDir(topItem.id,a.dir);for(const i of await children(fo.id))if(i.folder)projs.push({id:i.id,name:i.name,area:a.dir})}}catch(e){}
+  const projs=[];try{for(const a of Object.values(AREAS)){const fo=await ensureDir(topItem.id,a.dir);for(const i of await children(fo.id))if(i.folder&&!hidden(i))projs.push({id:i.id,name:i.name,area:a.dir})}}catch(e){}
   const S0=JSON.parse(JSON.stringify(ACL||{v:1,admins:[...new Set([lc(me.email),...ADM0].filter(Boolean))],pms:{}}));S0.admins=(S0.admins||[]).map(lc);S0.pms=S0.pms||{};let open='';
   const dlg=$('#dlg'),b=$('#dbox'),isEm=x=>/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x);
   const draw=()=>{const P=Object.entries(S0.pms).sort((x,y)=>(x[1].name||x[0]).localeCompare(y[1].name||y[0],'is'));
@@ -569,7 +569,7 @@ async function initDrive(){
   const top=await ensureDir('root',CONFIG.rootFolder);topItem=top;
   gogn=await ensureDir(top.id,DATA_DIR);
   const root=await ensureDir(top.id,AR().dir);
-  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];
+  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];bdDir=null;bdItems=null;bdD=null;bdAt=0;
   trail=[{id:root.id,name:'Verkefni',item:root}];
 }
 function pickDrive(){
@@ -601,11 +601,12 @@ async function useDrive(base,name){
 /* ---------------- möppur ---------------- */
 let trail=[],view='folder',folderTab='skjol',filt={st:'open',q:'',cat:'',co:''},filtCat='',items=[],curSheet=null;
 const isDrawing=i=>i.file&&(/^image\//.test(i.file.mimeType||'')||/pdf/.test(i.file.mimeType||'')||/\.(pdf|png|jpe?g|webp|gif|heic)$/i.test(i.name));
-const hidden=i=>i.name===DATA_DIR||i.name===PHOTO_DIR||i.name==='Dagbók myndir'||i.name.startsWith('.');
+const hidden=i=>i.name===DATA_DIR||i.name===BD_DIR||i.name===PHOTO_DIR||i.name==='Dagbók myndir'||i.name.startsWith('.');
 const curFolder=()=>trail[trail.length-1];
 async function openFolder(idx,item){
   closePanel();view='folder';addMode=false;moveMode=null;curSheet=null;
   if(item)trail.push({id:item.id,name:item.name,item});else trail=trail.slice(0,idx+1);
+  if(!item&&bdDir&&trail.length===2&&trail[1].id===bdDir.id){trail=trail.slice(0,1);rootTab='beidnir';ls.set('vp_roottab',rootTab)}
   const f=curFolder();
   setHeader(trail.length>1?f.name:'',trail.length>1?trail.slice(0,-1).map(t=>t.name).join(' › '):cfg.driveName,trail.length>1);
   $('#view').classList.remove('full');
@@ -624,8 +625,10 @@ function renderFolder(reset){
   const others=items.filter(i=>i.file&&!isDrawing(i)&&!hidden(i));
   let h=`<div class="wrap">`;
   if(isRoot){
-    h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],['timalina','Tímalína'],['punktar','Punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
-    if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
+    if(role==='pm'&&rootTab==='beidnir')rootTab='verkefni';
+    const bdN=bdItems?bdItems.filter(i=>['ny','tilbod'].includes(bdSt(i.id))).length:0;
+    h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],...(role==='pm'?[]:[['beidnir','Beiðnir'+(bdN?' '+bdN:'')]]),['timalina','Tímalína'],['punktar','Punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+    if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'||rootTab==='beidnir'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootTab==='beidnir'?bdHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
     h+=`<h2>Verkefni – ${esc(AR().dir)}</h2><div class="drive">☁️ ${esc(cfg.driveName)} › ${esc(CONFIG.rootFolder)} › ${esc(AR().dir)}</div>`;
     tlLoad(false);const SF=stFiltHTML(subs),vis=subs.filter(s=>stMatch(s.id));h+=SF;
     h+=subs.length?(vis.length?`<div class="card rows">${vis.map(s=>{const st=stOf(s.id);return`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${(()=>{const g=tlFirst(s.id,'gluggar'),u=tlFirst(s.id,'upphaf');return g||u?[g&&'🪟 Gluggar '+fmtDue(g.date),u&&'🚧 Hefst '+fmtDue(u.date)].filter(Boolean).join(' · '):s.folder.childCount+' atriði · breytt '+fmt(Date.parse(s.lastModifiedDateTime))})()}</small>${(()=>{const m=tlCounts(),c=m&&m[s.name];const n=c?c.gluggi+c.hurd+c.gler:0;return n?`<div class="pbar" title="Mælt ${c.dn} af ${n}"><i style="width:${Math.round(c.dn/n*100)}%"></i></div><small style="font-size:11px">Mælt ${c.dn} af ${n}</small>`:''})()}</div>${st?`<span class="stchip" style="background:${PST[st][1]}">${PST[st][0]}</span>`:''}<span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty">Engin verkefni með þessa stöðu.</div>')
@@ -633,7 +636,7 @@ function renderFolder(reset){
     if(role!=='pm')h+=`<button class="btn fab" data-act="newfolder">＋ Nýtt verkefni</button>`;
     return v.innerHTML=h+'</div>';
   }
-  h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}
+  h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}${trail.length===3&&isBd()?bdBarHTML(f.id):''}
   <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button>${trail.length===2?`<button data-tab="dagbok" class="${folderTab==='dagbok'?'on':''}">Dagbók</button><button data-tab="efni" class="${folderTab==='efni'?'on':''}">Efni</button><button data-tab="timalina" class="${folderTab==='timalina'?'on':''}">Tímalína</button>`:''}</div>`;
   if(trail.length!==2&&(folderTab==='dagbok'||folderTab==='efni'||folderTab==='timalina'))folderTab='skjol';
   if(folderTab==='dagbok')h+=dagbokHTML(f);
@@ -1081,7 +1084,7 @@ const xDL=['sunnudagur','mánudagur','þriðjudagur','miðvikudagur','fimmtudagu
 const dayLongIs=t=>{const d=new Date(t);return`${xDL[d.getDay()]} ${d.getDate()}. ${tML[d.getMonth()]}`};
 const isoDay=t=>{const d=new Date(t),p=n=>String(n).padStart(2,'0');return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`};
 function fmtDue(s){const today=isoDay(Date.now()),tom=isoDay(Date.now()+864e5);if(s===today)return'í dag';if(s===tom)return'á morgun';const d=new Date(s+'T12:00:00');return`${d.getDate()}. ${tML[d.getMonth()].slice(0,3)}.`}
-function projOf(path){const k='/'+CONFIG.rootFolder+'/';const i=(path||'').indexOf(k);if(i<0)return'';const p=path.slice(i+k.length).split('/');return(AREA_DIRS.includes(p[0])?p[1]:p[0])||''}
+function projOf(path){const k='/'+CONFIG.rootFolder+'/';const i=(path||'').indexOf(k);if(i<0)return'';const p=path.slice(i+k.length).split('/');const a=AREA_DIRS.includes(p[0])?1:0;return(p[a]===BD_DIR?(p[a+1]?'Beiðni · '+p[a+1]:''):p[a])||''}
 const kr=n=>String(Math.round(n||0)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' kr';
 const dec2=n=>(Math.round(n*100)/100).toFixed(2).replace('.',',');
 /* almenn JSON-geymsla í _gogn/<mappa>/<skrá> með eTag-vörn */
@@ -1359,6 +1362,76 @@ function tlQHTML(pid){return['gluggar','upphaf'].map(ty=>{const x=tlFirst(pid,ty
 function stBarHTML(pid){tlLoad(false);if(!tlD)return'';const s=stOf(pid),w=tlWarn(pid);return`<div class="stbar">Staða verks <button class="stpill" data-stage style="background:${s?PST[s][1]:'#9ca3af'}">${s?PST[s][0]:'Engin staða'} ▾</button></div><div class="stbar">${tlQHTML(pid)}</div>${w?`<div class="tlwarn${w.bad?' bad':''}" style="margin:0 0 8px;font-size:13px;padding:7px 10px">${esc(w.text)}</div>`:''}`}
 function stPick(pid){actions([...Object.entries(PST).map(([k,[l]])=>({label:(stOf(pid)===k?'● ':'')+l,fn:()=>stSet(pid,k)})),{label:'Engin staða',fn:()=>stSet(pid,'')}])}
 async function stSet(pid,s){tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};d.stages[pid]={s,at:Date.now(),by:me.name||me.email};return d},tlInit);toast(s?'Staða: '+PST[s][0]:'Staða fjarlægð');if(view==='folder')renderFolder(false)}
+
+/* ---------------- verkbeiðnir: áður en verk verður að verkefni ---------------- */
+const BDS={ny:['Ný','#2563eb'],tilbod:['Tilboð sent','#d97706'],samthykkt:['Samþykkt','#16a34a'],hafnad:['Hafnað','#9ca3af']};
+let bdDir=null,bdItems=null,bdD=null,bdAt=0,bdBusy=false,bdFilt='opnar';
+const bdFile=()=>area+'.json';
+const isBd=()=>!!(bdDir&&trail.length>=2&&trail[1].id===bdDir.id);
+const bdRec=id=>(bdD&&bdD.items&&bdD.items[id])||{};
+const bdSt=id=>bdRec(id).status||'ny';
+async function bdEnsure(){if(!bdDir)bdDir=await ensureDir(rootItem.id,BD_DIR);return bdDir}
+function bdLoad(force){if(bdBusy||(!force&&bdAt&&Date.now()-bdAt<60000))return;bdBusy=true;const rid=rootItem&&rootItem.id;
+  (async()=>{await bdEnsure();const[it,r]=await Promise.all([children(bdDir.id),jRead('verkbeidnir',bdFile())]);if(!rootItem||rootItem.id!==rid)return;bdItems=it.filter(i=>i.folder);bdD=(r&&r.d)||{v:1,items:{}};bdD.items=bdD.items||{};bdAt=Date.now()})()
+  .catch(e=>{if(e instanceof AuthErr)return needLogin();toast('Verkbeiðnir: '+e.message,5000)})
+  .finally(()=>{bdBusy=false;if(view==='folder'&&((trail.length===1&&rootTab==='beidnir')||(trail.length===3&&isBd())))renderFolder(false)})}
+async function bdSave(id,ch){const n=await jUpdate('verkbeidnir',bdFile(),d=>{d.items=d.items||{};d.items[id]={...(d.items[id]||{}),...ch,updatedAt:Date.now(),updatedBy:me.name||me.email};return d},()=>({v:1,items:{}}));bdD=n;bdD.items=bdD.items||{}}
+const bdPill=s=>`<span class="stpill" style="background:${BDS[s][1]};font-size:12px;padding:2px 9px;cursor:default">${BDS[s][0]}</span>`;
+function bdHTML(){
+  bdLoad(false);
+  let h=`<h2>Verkbeiðnir – ${esc(AR().dir)}</h2><p class="dmut" style="margin:0 0 10px;font-size:13px">Stofnaðu beiðni, settu inn teikningu og sendu viðskiptavini tengil til að merkja. Þegar tilboð er samþykkt færirðu beiðnina yfir í Verkefni með öllum gögnum.</p>`;
+  if(!bdItems)return h+'<div class="empty"><span class="spin"></span><br>Sæki verkbeiðnir…</div>';
+  const L=bdItems.map(i=>({id:i.id,name:i.name,r:bdRec(i.id),s:bdSt(i.id),at:Date.parse(i.createdDateTime)||0}));
+  const done=Object.entries(bdD.items||{}).filter(([id,r])=>r.status==='samthykkt'&&r.projectId&&!bdItems.some(i=>i.id===id)).map(([id,r])=>({id,name:r.name||'',r,s:'samthykkt',pid:r.projectId,at:r.approvedAt||0}));
+  const all=[...L,...done],F={opnar:x=>x.s==='ny'||x.s==='tilbod',samthykkt:x=>x.s==='samthykkt',hafnad:x=>x.s==='hafnad',allar:()=>true};
+  const cnt=k=>all.filter(F[k]).length,vis=all.filter(F[bdFilt]||F.opnar).sort((a,b)=>(b.r.updatedAt||b.at)-(a.r.updatedAt||a.at));
+  h+=`<div class="stfilt">${[['opnar','Opnar'],['samthykkt','Samþykktar'],['hafnad','Hafnaðar'],['allar','Allar']].map(([k,l])=>`<button data-bdf="${k}" class="${bdFilt===k?'on':''}">${l} ${cnt(k)}</button>`).join('')}</div>`;
+  h+=vis.length?`<div class="card rows">${vis.map(x=>`<div class="row" ${x.pid?`data-bdp="${esc(x.pid)}"`:`data-bd="${esc(x.id)}"`}><div class="ico">${x.pid?'🏗️':'📝'}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc([x.r.cust,x.r.phone].filter(Boolean).join(' · ')||'Enginn viðskiptavinur skráður')}${x.pid?' · komið í Verkefni':''}</small></div>${bdPill(x.s)}</div>`).join('')}</div>`
+    :`<div class="empty"><b>${all.length?'Engar beiðnir í þessum flokki':'Engar verkbeiðnir enn'}</b>${all.length?'':'Ýttu á „＋ Ný verkbeiðni“ til að byrja.'}</div>`;
+  return h+`<button class="btn fab" data-bdnew="1">＋ Ný verkbeiðni</button>`;
+}
+function bdBarHTML(id){
+  bdLoad(false);const r=bdRec(id),s=bdSt(id);
+  return`<div class="card dpad" style="margin:0 0 10px"><div class="stbar" style="margin:0 0 8px">Verkbeiðni ${Object.entries(BDS).filter(([k])=>k!=='samthykkt').map(([k,[l,c]])=>`<button class="stpill" data-bds="${k}" style="background:${s===k?c:'#e5e7eb'};color:${s===k?'#fff':'var(--mut)'}">${l}</button>`).join('')}</div>
+  <div style="font-size:14px;line-height:1.5"><b>${esc(r.cust||'Enginn viðskiptavinur skráður')}</b>${r.phone?` · <a class="dlink" href="tel:${esc(r.phone)}">${esc(r.phone)}</a>`:''}${r.email?` · <a class="dlink" href="mailto:${esc(r.email)}">${esc(r.email)}</a>`:''}${r.addr?`<br>📍 ${esc(r.addr)}`:''}${r.desc?`<br><span class="dmut">${esc(r.desc)}</span>`:''}</div>
+  <p class="dmut" style="font-size:12px;margin:8px 0 0">Settu teikningu inn undir Skjöl, opnaðu hana og veldu ⋯ → 🔗 Senda viðskiptavini tengil.</p>
+  <div class="row2" style="margin-top:10px"><button class="btn ghost" data-bdedit="1">✎ Breyta</button><button class="btn" data-bdok="1">✓ Samþykkt → Verkefni</button></div></div>`;
+}
+function bdOpen(it){trail=trail.slice(0,1).concat([{id:bdDir.id,name:'Verkbeiðnir',item:bdDir}]);folderTab='skjol';openFolder(1,it)}
+const bdFields=(r,name)=>[{label:'Heiti verks',value:name||'',ph:'t.d. Hverfisgata 12 – gluggaskipti'},{label:'Viðskiptavinur',value:r.cust||'',ph:'Nafn'},{label:'Sími',value:r.phone||'',type:'tel'},{label:'Netfang',value:r.email||'',type:'email'},{label:'Heimilisfang verks',value:r.addr||''},{label:'Lýsing',value:r.desc||'',ph:'t.d. 8 gluggar, 2 hurðir'}];
+async function bdNew(){
+  const v=await ask({title:'Ný verkbeiðni',fields:bdFields({}),ok:'Stofna'});if(!v||!v[0])return;
+  await bdEnsure();const it=await mkdir(bdDir.id,v[0]);
+  await bdSave(it.id,{name:it.name,cust:v[1],phone:v[2],email:v[3],addr:v[4],desc:v[5],status:'ny',createdAt:Date.now(),createdBy:me.name||me.email});
+  bdItems=[...(bdItems||[]),it];toast('Verkbeiðni stofnuð');bdOpen(it);
+}
+async function bdEdit(){
+  const f=curFolder(),r=bdRec(f.id);const v=await ask({title:'Breyta verkbeiðni',fields:bdFields(r,f.name),ok:'Vista'});if(!v)return;
+  if(v[0]&&v[0]!==f.name){const it=await gj(`${D()}/items/${f.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:safeName(v[0])})});f.name=it.name;f.item=it;if(bdItems)bdItems=bdItems.map(i=>i.id===it.id?it:i)}
+  await bdSave(f.id,{name:f.name,cust:v[1],phone:v[2],email:v[3],addr:v[4],desc:v[5]});toast('Vistað');openFolder(trail.length-1);
+}
+async function bdApprove(){
+  const f=curFolder();
+  const ok=await ask({title:'Færa í Verkefni?',text:`„${f.name}“ verður verkefni undir ${AR().dir}. Teikningar, punktar, svör viðskiptavinar og önnur gögn fylgja með.`,ok:'Færa í Verkefni'});if(!ok)return;
+  flushAll();toast('Færi í Verkefni…',8000);
+  let it;try{it=await gj(`${D()}/items/${f.id}`,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({parentReference:{id:rootItem.id},'@microsoft.graph.conflictBehavior':'fail'})})}
+  catch(e){if(e.status===409)return toast('Það er þegar til verkefni með heitinu „'+f.name+'“ – endurnefndu beiðnina fyrst (✎ Breyta)',7000);throw e}
+  const walk=async(id,d)=>{for(const x of await children(id)){if(x.folder){if(d<3&&!hidden(x))await walk(x.id,d+1)}else if(isDrawing(x)){const rec=await loadSc(x.id,true);if(rec.eTag){stamp(rec,x);rec.dirty=true}}}};
+  try{await walk(it.id,0);await Promise.all([...SC].filter(([,r])=>r.dirty).map(([id])=>flush(id)))}catch(e){console.error(e)}
+  await bdSave(f.id,{status:'samthykkt',approvedAt:Date.now(),approvedBy:me.name||me.email,projectId:it.id,name:it.name});
+  try{tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};if(!d.stages[it.id])d.stages[it.id]={s:'maeling',at:Date.now(),by:me.name||me.email};return d},tlInit)}catch(e){}
+  if(bdItems)bdItems=bdItems.filter(i=>i.id!==f.id);allScAt=0;tProjects=[];
+  trail=trail.slice(0,1);rootTab='verkefni';ls.set('vp_roottab',rootTab);toast('„'+it.name+'“ er komið í Verkefni');openFolder(0,it);
+}
+$('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
+  if(el=t.closest('[data-bd]')){const it=bdItems&&bdItems.find(i=>i.id===el.dataset.bd);if(it)bdOpen(it);return}
+  if(el=t.closest('[data-bdp]')){let it;try{it=await gj(`${D()}/items/${el.dataset.bdp}`)}catch(x){return toast('Verkefnið fannst ekki')}trail=trail.slice(0,1);rootTab='verkefni';ls.set('vp_roottab',rootTab);return openFolder(0,it)}
+  if(el=t.closest('[data-bdf]')){bdFilt=el.dataset.bdf;return renderFolder(false)}
+  if(t.closest('[data-bdnew]'))return bdNew();
+  if(el=t.closest('[data-bds]')){await bdSave(curFolder().id,{status:el.dataset.bds});toast('Staða: '+BDS[el.dataset.bds][0]);return renderFolder(false)}
+  if(t.closest('[data-bdedit]'))return bdEdit();
+  if(t.closest('[data-bdok]'))return bdApprove();
+}));
 $('#view').addEventListener('change',ev=>{const s=ev.target.closest('[data-tlshow]');if(!s)return;tlShow=s.value;ls.set('vp_tlshow',tlShow);renderFolder(false)});
 
 /* ---------------- tímaskráning (stjórnendur) ---------------- */
@@ -1379,7 +1452,7 @@ async function tLoad(){
   const st=await tRead('stillingar.json');tSt={...tStInit(),...(st?st.d:{})};tSt.workers=tSt.workers||{};tSt.projects=tSt.projects||{};
   const[a,b]=tRange(),ms=new Set([tMk(a),tMk(b-1),tMk(Date.now())]);const pm=new Date();pm.setUTCDate(1);pm.setUTCMonth(pm.getUTCMonth()-1);ms.add(tMk(pm.getTime()));
   await Promise.all([...ms].map(async m=>{const f=await tRead(`faerslur-${m}.json`);tMonths.set(m,(f&&f.d&&f.d.entries)||{})}));
-  try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){if(e instanceof AuthErr)throw e}
+  try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&!hidden(i)&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){if(e instanceof AuthErr)throw e}
 }
 async function tReload(){await tLoad();if(view==='timar')renderTimar()}
 async function openTimar(){
@@ -1495,7 +1568,7 @@ const UKN={starfsmadur:'Starfsmaður',verkstjori:'Verkstjóri',undirverktaki:'Un
 const accDef=k=>k==='verkkaupi'?{edit:false,docs:false,tl:true}:{edit:true,docs:true,tl:true};
 async function wAccess(id,isNew){
   const w=tSt.workers[id];if(!w)return false;
-  if(!tProjects.length)try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&i.name!==DATA_DIR&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){}
+  if(!tProjects.length)try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&!hidden(i)&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){}
   const S0={kind:w.kind||'starfsmadur',clock:w.clock!==false,acc:JSON.parse(JSON.stringify(w.access||{}))};const dlg=$('#dlg'),b=$('#dbox');
   const chip=(pid,k,l)=>`<button class="acch${S0.acc[pid][k]?' on':''}" data-ap="${esc(pid)}" data-ak="${k}">${S0.acc[pid][k]?'✓ ':''}${l}</button>`;
   const draw=()=>{const n=Object.keys(S0.acc).length;b.innerHTML=`<h4>${isNew?'Aðgangur fyrir ':''}${esc(w.name)}</h4>
