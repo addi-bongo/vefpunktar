@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<meta name="theme-color" content="#1c2330">
+<meta name="theme-color" content="#141414">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -13,13 +13,14 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <title>Verkpunktar</title>
 <style>
-:root{--bg:#f3f4f6;--card:#fff;--ink:#15181e;--mut:#6b7280;--line:#e2e5ea;--acc:#e8641b;--accd:#c4500f;--hd:#1c2330;--r:12px}
+:root{--bg:#f4f3ef;--card:#fff;--ink:#141414;--mut:#6b6b6b;--line:#e4e2dc;--acc:#fbba2f;--accd:#e5a312;--acct:#9a6b00;--acci:#141414;--hd:#141414;--r:12px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%}
 body{font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
 button{font:inherit;cursor:pointer}
 input,textarea{font:inherit;color:inherit}
-header{background:var(--hd);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 10px;min-height:54px;flex:none}
+header{background:var(--hd);color:#fff;display:flex;align-items:center;gap:6px;padding:8px 10px;min-height:54px;flex:none;border-bottom:3px solid var(--acc)}
+#title b.logo{display:flex;align-items:center}
 header button{background:none;border:0;color:#fff;font-size:24px;width:40px;height:40px;border-radius:10px;line-height:1}
 header button:active{background:#ffffff1f}
 #back[hidden]{display:block;visibility:hidden}
@@ -27,7 +28,7 @@ header button:active{background:#ffffff1f}
 #title b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #title small{display:block;opacity:.6;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .logo{display:inline-flex;align-items:center;gap:8px}
-.logo i{width:22px;height:22px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--acc);display:inline-block}
+.logo i{width:26px;height:26px;border-radius:6px;background:#141414 url(icon-192.png) center/cover;display:inline-block;flex:none}
 #banner{background:#fff4e5;color:#7a4500;font-size:13px;padding:7px 14px;flex:none}
 #banner:empty{display:none}
 main{flex:1;overflow:auto;position:relative}
@@ -42,7 +43,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .rows .row{display:flex;align-items:center;gap:12px;padding:13px 14px;border-bottom:1px solid var(--line);cursor:pointer}
 .rows .row:last-child{border-bottom:0}
 .rows .row:active{background:#f7f7f9}
-.ico{width:38px;height:38px;border-radius:10px;background:#fdeee4;color:var(--acc);display:grid;place-items:center;font-size:19px;flex:none}
+.ico{width:38px;height:38px;border-radius:10px;background:#fff4d6;color:var(--acct);display:grid;place-items:center;font-size:19px;flex:none}
 .grow{flex:1;min-width:0}
 .grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
 .grow small{color:var(--mut);font-size:13px}
@@ -55,12 +56,12 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .tile .nm{padding:8px 10px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tile .badge{position:absolute;top:8px;right:8px}
 .tile.add{border:2px dashed #cfd3da;background:transparent;align-items:center;justify-content:center;color:var(--mut);min-height:150px;gap:6px;font-size:13px;text-align:center;padding:10px}
-.tile.add span{font-size:28px;color:var(--acc)}
-.btn{background:var(--acc);color:#fff;border:0;border-radius:10px;padding:11px 16px;font-weight:600}
+.tile.add span{font-size:28px;color:var(--acct)}
+.btn{background:var(--acc);color:var(--acci);border:0;border-radius:10px;padding:11px 16px;font-weight:600}
 .btn:active{background:var(--accd)}
 .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
 .btn.danger{background:#fff;color:#d23a3f;border:1px solid #f1c4c6}
-.addrow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--acc);font-weight:600;cursor:pointer}
+.addrow{display:flex;align-items:center;gap:10px;padding:12px 14px;color:var(--acct);font-weight:600;cursor:pointer}
 .tabs{display:flex;gap:4px;background:#e6e8ec;padding:4px;border-radius:12px;margin:4px 0 6px}
 .tabs button{flex:1;border:0;background:transparent;padding:9px;border-radius:9px;font-weight:600;color:var(--mut)}
 .tabs button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px #0002}
@@ -72,7 +73,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .stl{font-size:12px;font-weight:600;padding:2px 8px;border-radius:10px;background:#f1f2f4}
 .empty{text-align:center;color:var(--mut);padding:40px 20px}
 .empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
-.fab{position:fixed;right:18px;bottom:22px;z-index:5;box-shadow:0 6px 18px #e8641b55;border-radius:28px;padding:14px 20px}
+.fab{position:fixed;right:18px;bottom:22px;z-index:5;box-shadow:0 6px 18px #fbba2f66;border-radius:28px;padding:14px 20px}
 /* viewer */
 .viewer{position:absolute;inset:0;overflow:hidden;touch-action:none;cursor:grab}
 .viewer.adding{cursor:crosshair}
@@ -105,7 +106,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .dtiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px}
 .dtile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 12px 10px;cursor:pointer}
 .dtile b{display:block;font-size:26px;line-height:1.1}.dtile span{font-size:12px;color:var(--mut)}.dtile.bad b{color:#d23a3f}
-.dpad{padding:12px 14px}.dmut{color:var(--mut);font-size:14px}.dlink{color:var(--acc);font-weight:600;cursor:pointer;font-size:14px;white-space:nowrap}
+.dpad{padding:12px 14px}.dmut{color:var(--mut);font-size:14px}.dlink{color:var(--acct);font-weight:600;cursor:pointer;font-size:14px;white-space:nowrap}
 .dwarn{padding:12px 14px;margin:12px 0 0;background:#fffbeb;border-color:#f59e0b;cursor:pointer;font-size:14px}
 .dbe{padding:12px 14px;margin-bottom:12px;cursor:pointer}.dbh{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:4px}.dbp{font-size:13px;color:var(--mut);margin-bottom:4px}.dbt{white-space:pre-wrap;font-size:15px}.dbf{font-size:12px;color:var(--mut);margin-top:6px}
 #dbox textarea{width:100%;font:inherit;padding:10px;border:1px solid var(--line);border-radius:10px;resize:vertical;margin-top:4px}
@@ -122,7 +123,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .pin.sel::before{box-shadow:0 0 0 4px #ffffffcc,0 0 0 7px var(--c)}
 .vbar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);display:flex;gap:8px;z-index:3;background:#1c2330ee;padding:6px;border-radius:16px;box-shadow:0 6px 20px #0004}
 .vbar button{background:transparent;color:#fff;border:0;border-radius:11px;padding:10px 14px;font-weight:600;white-space:nowrap}
-.vbar button.on{background:var(--acc)}
+.vbar button.on{background:var(--acc);color:var(--acci)}
 .hint{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:#1c2330ee;color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;z-index:3;white-space:nowrap}
 .hint[hidden]{display:none}
 /* panel */
@@ -146,7 +147,7 @@ textarea{resize:vertical;min-height:64px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .photos{display:flex;gap:8px;flex-wrap:wrap}
 .photos .ph1{width:72px;height:72px;border-radius:10px;background:#eceef1 center/cover;cursor:pointer;border:1px solid var(--line)}
-.photos .addp{width:72px;height:72px;border-radius:10px;border:2px dashed #cfd3da;background:#fff;font-size:22px;color:var(--acc)}
+.photos .addp{width:72px;height:72px;border-radius:10px;border:2px dashed #cfd3da;background:#fff;font-size:22px;color:var(--acct)}
 .note{padding:10px 12px;background:#f5f6f8;border-radius:12px;margin-bottom:8px}
 .note .who{font-size:12px;color:var(--mut);margin-bottom:3px}
 .note .who b{color:var(--ink)}
@@ -179,7 +180,8 @@ textarea{resize:vertical;min-height:64px}
 #sync{font-size:12px;opacity:.75;white-space:nowrap;padding:0 4px}
 #sync.warn{color:#ffb4a8;opacity:1}
 .center{max-width:440px;margin:0 auto;padding:48px 22px;text-align:center}
-.center .logo i{width:44px;height:44px}
+.logo .lsub{font-weight:400;opacity:.65;margin-left:6px;font-size:.9em}
+.center .logo i{width:84px;height:84px;border-radius:18px;box-shadow:0 4px 16px #0003}
 .center h1{font-size:26px;margin:18px 0 6px}
 .center p{color:var(--mut);margin:0 0 22px}
 .ms{display:inline-flex;align-items:center;gap:10px;background:#fff;color:#1b1b1b;border:1px solid #8c8c8c;border-radius:6px;padding:12px 18px;font-weight:600}
@@ -208,7 +210,7 @@ a.row{color:inherit;text-decoration:none}
 <body>
 <header>
   <button id="back" aria-label="Til baka" hidden>‹</button>
-  <div id="title"><b class="logo"><i></i>Verkpunktar</b></div>
+  <div id="title"><b class="logo"><i></i>Armaþing<span class="lsub">Verkpunktar</span></b></div>
   <span id="sync"></span>
   <button id="menu" aria-label="Valmynd" hidden>⋯</button>
 </header>
@@ -424,7 +426,7 @@ const safe=fn=>async(...a)=>{try{return await fn(...a)}catch(e){console.error(e)
 
 /* ---------------- skjáir: uppsetning / innskráning ---------------- */
 function setHeader(title,sub,showBack){
-  $('#title').innerHTML=title?`<b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}`:'<b class="logo"><i></i>Verkpunktar</b>';
+  $('#title').innerHTML=title?`<b>${esc(title)}</b>${sub?`<small>${esc(sub)}</small>`:''}`:'<b class="logo"><i></i>Armaþing<span class="lsub">Verkpunktar</span></b>'+(sub?`<small style="margin-left:34px">${esc(sub)}</small>`:'');
   $('#back').hidden=!showBack;$('#menu').hidden=!rootItem;
 }
 function showSetup(){
@@ -488,7 +490,7 @@ async function openFolder(idx,item){
   closePanel();view='folder';addMode=false;moveMode=null;curSheet=null;
   if(item)trail.push({id:item.id,name:item.name,item});else trail=trail.slice(0,idx+1);
   const f=curFolder();
-  setHeader(trail.length>1?f.name:'Verkefni',trail.length>1?trail.slice(0,-1).map(t=>t.name).join(' › '):cfg.driveName,trail.length>1);
+  setHeader(trail.length>1?f.name:'',trail.length>1?trail.slice(0,-1).map(t=>t.name).join(' › '):cfg.driveName,trail.length>1);
   $('#view').classList.remove('full');
   $('#view').innerHTML='<div class="loading"><span class="spin"></span></div>';
   try{items=await children(f.id)}catch(e){if(e instanceof AuthErr)return needLogin();$('#view').innerHTML=`<div class="wrap"><div class="empty"><b>Gat ekki opnað möppuna</b>${esc(e.message)}<br><br><button class="btn" onclick="openFolder(${trail.length-1})">Reyna aftur</button></div></div>`;return}
@@ -988,7 +990,7 @@ function dashHTML(){
   let h=`<h2 style="margin-bottom:2px">${greet}${me.name?', '+esc(me.name.split(' ')[0]):''}</h2><div class="drive">${esc(dayLongIs(now))}</div>
   <div class="dtiles"><div class="dtile" data-dact="timar"><b>${tLoadedAt?open.length:'…'}</b><span>í vinnu núna</span></div><div class="dtile${late?' bad':''}" data-rtab="punktar"><b>${late}</b><span>punktar yfir gjalddaga</span></div><div class="dtile" data-dact="svor"><b>${cust.length}</b><span>svör viðskiptavina, 7 dagar</span></div></div>`;
   if(forgot.length)h+=`<div class="card dwarn" data-dact="timar"><b>⚠ ${forgot.length===1?esc(forgot[0].wname)+' hefur':forgot.length+' manns hafa'} verið skráð inn í meira en 10 klst.</b><br>Gleymdist að stimpla út? Opnaðu tímaskráninguna til að laga það.</div>`;
-  h+=`<h3>Í vinnu núna</h3>`+(open.length?`<div class="card rows">${open.map(e=>`<div class="row" data-dact="timar"><div class="avatar" style="background:#e8641b">${esc(initials(e.wname))}</div><div class="grow"><b>${esc(e.wname)}</b><small>${esc(e.pname)}${e.task?' · '+esc(e.task):''} · síðan kl. ${tHM(e.start)}${now-e.start>10*36e5?' · ⚠ gleymdist að stimpla út?':''}</small></div><b>${tH(tWorked(e,now))} klst</b></div>`).join('')}</div>`
+  h+=`<h3>Í vinnu núna</h3>`+(open.length?`<div class="card rows">${open.map(e=>`<div class="row" data-dact="timar"><div class="avatar" style="background:#141414;color:#fbba2f">${esc(initials(e.wname))}</div><div class="grow"><b>${esc(e.wname)}</b><small>${esc(e.pname)}${e.task?' · '+esc(e.task):''} · síðan kl. ${tHM(e.start)}${now-e.start>10*36e5?' · ⚠ gleymdist að stimpla út?':''}</small></div><b>${tH(tWorked(e,now))} klst</b></div>`).join('')}</div>`
     :`<div class="card dpad"><span class="dmut">${tLoadedAt?(Object.values(tSt.workers||{}).some(w=>!w.deleted)?'Enginn skráður inn eins og er.':'Engir starfsmenn í tímaskráningu enn.'):'Sæki…'}</span> <a class="dlink" data-dact="timar">Opna tímaskráningu ›</a></div>`);
   h+=`<h3 id="dsvor">Nýtt frá viðskiptavinum</h3>`+(cust.length?`<div class="card rows">${cust.slice(0,8).map(({fid,rec,s})=>`<div class="row" data-dsheet="${esc(fid)}"><div class="ico">⇄</div><div class="grow"><b>${esc(s.nafn)}${s.fyrirtaeki?' · '+esc(s.fyrirtaeki):''}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')} · ${s.gluggar&&s.gluggar.length?esc(s.gluggar.length+(s.gluggar.length===1?' gluggi: ':' gluggar: ')+s.gluggar.join(', ')):'engir gluggar merktir'} · ${fmt(s.at)}</small>${s.athugasemd?`<small style="display:block">„${esc(s.athugasemd.slice(0,140))}“</small>`:''}</div><span class="chev">›</span></div>`).join('')}</div>`
     :`<div class="card dpad"><span class="dmut">Engin ný svör síðustu 7 daga.</span></div>`);
@@ -1205,7 +1207,7 @@ function tYfirlitHTML(){
 }
 function tStarfsHTML(){
   const W=Object.entries(tSt.workers).filter(([,w])=>!w.deleted).sort((a,b)=>a[1].name.localeCompare(b[1].name,'is')),open=new Set(tAll().filter(e=>!e.end).map(e=>e.wid));
-  return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar (nema þeir sem eru undanþegnir).':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver starfsmaður fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá. Ekki þarf netfang eða aðgang hjá Armaþingi – virkar líka fyrir verktaka.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#e8641b'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([w.company,w.phone,w.email].filter(Boolean).join(' · ')||'—')}${w.active===false?' · óvirkur':''}${tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr starfsmaður</button>`;
+  return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar (nema þeir sem eru undanþegnir).':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver starfsmaður fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá. Ekki þarf netfang eða aðgang hjá Armaþingi – virkar líka fyrir verktaka.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#141414'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([w.company,w.phone,w.email].filter(Boolean).join(' · ')||'—')}${w.active===false?' · óvirkur':''}${tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr starfsmaður</button>`;
 }
 function tVerkHTML(){
   return`<div class="card rows" style="margin-bottom:14px"><div class="row" data-tasks="1"><div class="ico">🧰</div><div class="grow"><b>Verkþættir</b><small>${esc(tTasks().join(' · '))}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{};return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
