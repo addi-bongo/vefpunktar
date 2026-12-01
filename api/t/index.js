@@ -146,7 +146,7 @@ function pubEntry(e, now) {
 }
 
 // ---------------- Verkaðgangur: teikningar, punktar, skjöl, tímalína ----------------
-const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd", "upp", "nymal"];
+const VERK_ACTIONS = ["verk", "teikning", "skra", "punktur", "mynd", "upp", "nymal", "gat", "gatsign", "fundur", "fverk"];
 // Fagmöppur: efsta mappa í verki ákvarðar fag skráar (t.d. Verk/Lagnir/L-101.pdf)
 const FAGS = ["Arkitekt", "Burðarþol", "Lagnir", "Rafmagn", "Loftræsing", "Landslag"];
 const lcs = (x) => String(x || "").trim().toLowerCase();
@@ -167,6 +167,10 @@ function malVisible(p, a, w) {
   return !!p.fag && L.map(lcs).includes(lcs(p.fag));
 }
 const isLead = (w) => w.kind === "verkstjori";
+function gatSum(l) {
+  const items = (l.items || []).filter((i) => i && !i.deleted), r = l.res || {};
+  return { id: l.id, name: l.name || "", fag: l.fag || "", total: items.length, done: items.filter((i) => r[i.id] && r[i.id].s).length, nok: items.filter((i) => r[i.id] && r[i.id].s === "nok").length, signed: l.signed || null, at: l.createdAt || 0 };
+}
 const REV = (i) => (i < 26 ? String.fromCharCode(65 + i) : "R" + (i + 1));
 const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir"];
 const PHOTO_DIR = "Myndir punkta";
@@ -322,6 +326,15 @@ async function verk(context, req, action, q, A, st, w, now) {
     }
     const fl = fagList(a);
     const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl, up: !!a.up, fag: fl }, upFolders: a.up ? (fl.length ? fl : FAGS) : [], drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
+    {
+      let gq = null; try { gq = await readJson(`${DATA}/gaedi/${pid}.json`); } catch (e) {}
+      const gd = (gq && gq.d) || {};
+      res.gat = Object.values(gd.lists || {}).filter((l) => l && !l.deleted && fagOk(a, l.fag)).map((l) => gatSum(l)).sort((x, y) => (!!x.signed - !!y.signed) || (y.at - x.at));
+      const ms = Object.values(gd.meetings || {}).filter((m) => m && !m.deleted);
+      res.fverk = [];
+      for (const m of ms) for (const x of m.actions || []) if (x && !x.deleted && x.wid === w.id) res.fverk.push({ mid: m.id, aid: x.id, text: x.text || "", due: x.due || "", done: !!x.done, mtitle: m.title || "", mdate: m.date || "" });
+      if (a.tl) res.fundir = ms.map((m) => ({ id: m.id, date: m.date || "", title: m.title || "", open: (m.actions || []).filter((x) => x && !x.deleted && !x.done).length })).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+    }
     res.mal = mal.sort((x, y) => (x.status === "lokid") - (y.status === "lokid") || (y.upd - x.upd));
     res.me = { id: w.id, kind: w.kind || "", lead: isLead(w) };
     if (isLead(w)) res.team = Object.entries(st.workers || {}).filter(([id, x]) => x && !x.deleted && x.active !== false && accOf(x)[pid]).map(([id, x]) => ({ id, name: x.name, company: x.company || "", kind: x.kind || "", fag: fagList(accOf(x)[pid]) }));
@@ -338,6 +351,17 @@ async function verk(context, req, action, q, A, st, w, now) {
         .sort((x, y) => String(y.date).localeCompare(String(x.date))).slice(0, 60);
     }
     context.res = json(200, res); return;
+  }
+  if ((action === "gat" || action === "fundur") && req.method === "GET") {
+    const gq = await readJson(`${DATA}/gaedi/${pid}.json`); const gd = (gq && gq.d) || {};
+    if (action === "gat") {
+      const l = (gd.lists || {})[String(q.id || "")];
+      if (!l || l.deleted || !fagOk(a, l.fag)) throw new UErr(404, "Gátlistinn fannst ekki");
+      context.res = json(200, { list: { id: l.id, name: l.name || "", fag: l.fag || "", items: (l.items || []).filter((i) => i && !i.deleted).map((i) => ({ id: i.id, text: i.text || "", sec: i.sec || "" })), res: l.res || {}, signed: l.signed || null }, edit: !!a.edit }); return;
+    }
+    const m = (gd.meetings || {})[String(q.id || "")];
+    if (!m || m.deleted || !(a.tl || (m.actions || []).some((x) => x && x.wid === w.id))) throw new UErr(404, "Fundurinn fannst ekki");
+    context.res = json(200, { meeting: { id: m.id, date: m.date || "", title: m.title || "", place: m.place || "", attendees: m.attendees || "", notes: a.tl ? m.notes || "" : "", decisions: a.tl ? m.decisions || "" : "", actions: (m.actions || []).filter((x) => x && !x.deleted && (a.tl || x.wid === w.id)).map((x) => ({ id: x.id, text: x.text || "", who: x.wname || x.who || "", due: x.due || "", done: !!x.done, mine: x.wid === w.id })) } }); return;
   }
   if (action === "teikning" && req.method === "GET") {
     const f = await getFile(String(q.id || ""));
@@ -363,6 +387,38 @@ async function verk(context, req, action, q, A, st, w, now) {
   }
   if (req.method !== "POST") throw new UErr(405, "Óleyfileg aðgerð");
   if (action === "upp") { await upload(context, b, a, pid, who, now, getFile); return; }
+  if (action === "gat" || action === "gatsign") {
+    if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
+    const lid = String(b.id || ""), item = String(b.item || ""), sv = ["ok", "nok", "na", ""].includes(b.s) ? b.s : null, note = clean(b.note, 600);
+    let out = null;
+    await updateJson(`${DATA}/gaedi/${pid}.json`, (d) => {
+      const l = d.lists && d.lists[lid];
+      if (!l || l.deleted || !fagOk(a, l.fag)) throw new UErr(404, "Gátlistinn fannst ekki");
+      if (action === "gatsign") {
+        if (b.undo) { if (!isLead(w)) throw new UErr(403, "Aðeins verkstjóri getur afturkallað undirritun"); l.signed = null; }
+        else l.signed = { by: who, at: now };
+      } else {
+        if (l.signed) throw new UErr(409, "Gátlistinn hefur verið undirritaður");
+        if (!(l.items || []).some((i) => i && i.id === item && !i.deleted) || sv === null) throw new UErr(400, "Ógildur liður");
+        l.res = l.res || {};
+        if (!sv && !note) delete l.res[item]; else l.res[item] = { s: sv, note, by: who, at: now };
+      }
+      l.updatedAt = now; out = gatSum(l);
+      return d;
+    }, () => { throw new UErr(404, "Gátlistinn fannst ekki"); });
+    context.res = json(200, { ok: true, sum: out }); return;
+  }
+  if (action === "fverk") {
+    const mid = String(b.mid || ""), aid = String(b.aid || "");
+    await updateJson(`${DATA}/gaedi/${pid}.json`, (d) => {
+      const m = d.meetings && d.meetings[mid]; const x = m && !m.deleted && (m.actions || []).find((y) => y && y.id === aid && !y.deleted);
+      if (!x) throw new UErr(404, "Verkefnið fannst ekki");
+      if (x.wid !== w.id && !isLead(w)) throw new UErr(403, "Þetta verkefni er á öðrum");
+      x.done = !!b.done; x.doneBy = x.done ? who : ""; x.doneAt = x.done ? now : 0; m.updatedAt = now;
+      return d;
+    }, () => { throw new UErr(404, "Fundurinn fannst ekki"); });
+    context.res = json(200, { ok: true }); return;
+  }
   if (action === "nymal") {
     if (!a.edit) throw new UErr(403, "Þú hefur aðeins skoðunaraðgang að þessu verki");
     const kind = b.kind === "agalli" ? "agalli" : "rfi";
