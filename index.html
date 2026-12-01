@@ -102,6 +102,10 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .pin::before{content:"";position:absolute;inset:0;background:var(--c);border:2.5px solid #fff;border-radius:50% 50% 50% 0;transform:rotate(-45deg);box-shadow:0 2px 6px #0006}
 .pin span{position:relative;display:grid;place-items:center;height:30px;color:#fff;font-weight:800;font-size:13px}
 .pin.sel{z-index:2}
+.pin.k-rfi::before{border-radius:50%;transform:none}.pin.k-agalli::before{border-radius:6px;transform:none}
+.kseg{display:flex;gap:6px;margin:8px 0}.kseg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;color:var(--mut)}.kseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.note.ans{background:#e8eef8;border-left:3px solid #1A4FA0}
+.malbar{background:#f7f8fa;border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0 10px}.malbar select{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff}
 .pin.cust::after{content:"⇄";position:absolute;right:-9px;top:-9px;width:18px;height:18px;border-radius:50%;background:#fbba2f;color:#141414;font-size:11px;font-weight:800;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
 .custbox{background:#fff7e0;border:1px solid #f5d27a;border-radius:10px;padding:9px 12px;margin:0 0 12px;font-size:14px}
 #ov{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
@@ -318,6 +322,9 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const CATS=[['Arkitektúr','#4f6bed'],['Burðarvirki','#8b5cf6'],['Lagnir','#0ea5e9'],['Rafmagn','#d4a106'],['Loftræsting','#14b8a6'],['Innréttingar','#ec4899'],['Lóð','#22c55e'],['Annað','#6b7280']];
 const catColor=c=>{const f=CATS.find(x=>x[0]===c);if(f)return f[1];let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%360;return c?`hsl(${h},55%,45%)`:'#9aa0a8'};
 const ST={opid:{l:'Opið',c:'#e5484d'},vinnsla:{l:'Í vinnslu',c:'#f5a524'},lokid:{l:'Lokið',c:'#30a46c'}};
+const STK={rfi:{opid:{l:'Opin',c:'#7c3aed'},vinnsla:{l:'Svarað',c:'#2563eb'},lokid:{l:'Lokuð',c:'#30a46c'}},agalli:{opid:{l:'Opinn',c:'#e5484d'},vinnsla:{l:'Lagað – bíður samþykktar',c:'#f5a524'},lokid:{l:'Samþykkt',c:'#30a46c'}}};
+const stK=p=>((STK[p.kind]||ST)[p.status])||(STK[p.kind]||ST).opid;
+const KN={'':'Punktur',agalli:'Ágalli',rfi:'Fyrirspurn'},KI={rfi:'?',agalli:'!'};
 const fmt=ts=>ts?new Date(ts).toLocaleString('is-IS',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('is-IS',{day:'numeric',month:'short'}):'';
 const safeName=s=>String(s).replace(/["*:<>?/\\|]/g,'-').replace(/^\.+|\s+$/g,'').slice(0,200)||'Ónefnt';
@@ -607,7 +614,7 @@ async function useDrive(base,name){
 }
 
 /* ---------------- möppur ---------------- */
-let trail=[],view='folder',folderTab='skjol',filt={st:'open',q:'',cat:'',co:''},filtCat='',items=[],curSheet=null;
+let trail=[],view='folder',folderTab='skjol',filt={st:'open',q:'',cat:'',co:'',k:''},filtCat='',items=[],curSheet=null;
 const isDrawing=i=>i.file&&(/^image\//.test(i.file.mimeType||'')||/pdf/.test(i.file.mimeType||'')||/\.(pdf|png|jpe?g|webp|gif|heic)$/i.test(i.name));
 const hidden=i=>i.name===DATA_DIR||i.name===BD_DIR||i.name===PHOTO_DIR||i.name==='Dagbók myndir'||i.name.startsWith('.');
 const curFolder=()=>trail[trail.length-1];
@@ -764,15 +771,17 @@ function pinListHTML(pins,showSheet){
   const q=filt.q.toLowerCase(),today=new Date().toISOString().slice(0,10);
   const pcats=showSheet?sortCats([...new Set(pins.map(x=>x.cat||''))]):[];if(filt.cat&&!pcats.includes(filt.cat==='__none'?'':filt.cat))filt.cat='';
   const pcos=sortCos([...new Set(pins.map(x=>assigneeCo(x.p)).filter(Boolean))]);if(filt.co&&!(filt.co==='__none'||pcos.includes(filt.co)))filt.co='';
-  const list=pins.filter(({p,cat})=>(!filt.cat||(cat||'')===(filt.cat==='__none'?'':filt.cat))&&(!filt.co||(filt.co==='__none'?!assigneeCo(p):assigneeCo(p)===filt.co))&&(filt.st==='all'||(filt.st==='open'?p.status!=='lokid':p.status===filt.st))&&(!q||[p.title,p.desc,assigneeLabel(p)].join(' ').toLowerCase().includes(q)))
+  const kinds=new Set(pins.map(x=>x.p.kind||''));if(filt.k&&!kinds.has(filt.k))filt.k='';
+  const list=pins.filter(({p,cat})=>(!filt.k||(p.kind||'')===(filt.k==='__p'?'':filt.k))&&(!filt.cat||(cat||'')===(filt.cat==='__none'?'':filt.cat))&&(!filt.co||(filt.co==='__none'?!assigneeCo(p):assigneeCo(p)===filt.co))&&(filt.st==='all'||(filt.st==='open'?p.status!=='lokid':p.status===filt.st))&&(!q||[p.title,p.desc,assigneeLabel(p)].join(' ').toLowerCase().includes(q)))
     .sort((a,b)=>(a.p.status==='lokid')-(b.p.status==='lokid')||(a.p.due||'9').localeCompare(b.p.due||'9')||(b.p.createdAt||0)-(a.p.createdAt||0));
   const chip=(k,l)=>`<button class="chip ${filt.st===k?'on':''}" data-filt="${k}">${l}</button>`;
-  return`<div class="chips">${chip('open','Ólokið')}${chip('opid','Opið')}${chip('vinnsla','Í vinnslu')}${chip('lokid','Lokið')}${chip('all','Allt')}</div>
+  const kchips=kinds.size>1||[...kinds][0]?`<div class="chips" style="margin-bottom:4px">${[['','Allar tegundir'],['agalli','! Ágallar'],['rfi','? Fyrirspurnir'],['__p','Punktar']].filter(([k])=>!k||kinds.has(k==='__p'?'':k)).map(([k,l])=>`<button class="chip ${filt.k===k?'on':''}" data-pk="${k}">${l} ${k?pins.filter(x=>(x.p.kind||'')===(k==='__p'?'':k)&&x.p.status!=='lokid').length:''}</button>`).join('')}</div>`:'';
+  return kchips+`<div class="chips">${chip('open','Ólokið')}${chip('opid','Opið')}${chip('vinnsla','Í vinnslu')}${chip('lokid','Lokið')}${chip('all','Allt')}</div>
   ${pcats.some(c=>c)?`<div class="chips" style="margin-top:-4px">${[['','Allir flokkar'],...pcats.map(c=>[c||'__none',c||'Óflokkað'])].map(([k,l])=>`<button class="chip ${filt.cat===k?'on':''}" data-pcat="${esc(k)}">${k?`<span class="cdot" style="background:${catColor(k==='__none'?'':k)}"></span>`:''}${esc(l)}</button>`).join('')}</div>`:''}
   ${pcos.length?`<div class="chips" style="margin-top:-4px">${[['','Öll fyrirtæki'],...pcos.map(c=>[c,c]),['__none','Óúthlutað']].map(([k,l])=>`<button class="chip ${filt.co===k?'on':''}" data-pco="${esc(k)}">${k&&k!=='__none'?`<span class="cdot" style="background:${k===NOCO?'#9aa0a8':catColor(k)}"></span>`:''}${k?'👷 ':''}${esc(l)}</button>`).join('')}</div>`:''}
   <input class="search" id="q" placeholder="Leita í punktum…" value="${esc(filt.q)}">
-  <div class="card rows" style="margin-top:12px">${list.length?list.map(({fid,pid,p,name})=>{const st=ST[p.status]||ST.opid,late=p.due&&p.status!=='lokid'&&p.due<today;
-    return`<div class="row" data-pinrow="${esc(pid)}" data-fid="${esc(fid)}"><span class="pnum" style="background:${st.c}">${p.n}</span><div class="grow"><b>${esc(p.title||'Ónefndur punktur')}</b><small>${showSheet?esc(name)+(p.page>1?` bls. ${p.page}`:'')+' · ':''}${st.l}${assigneeLabel(p)?' · '+esc(assigneeLabel(p)):''}${p.due?` · <span style="${late?'color:#d23a3f;font-weight:600':''}">${fmtD(p.due)}</span>`:''}</small></div><span class="chev">›</span></div>`}).join(''):'<div class="empty">Engir punktar hér.</div>'}</div>`;
+  <div class="card rows" style="margin-top:12px">${list.length?list.map(({fid,pid,p,name})=>{const st=stK(p),late=p.due&&p.status!=='lokid'&&p.due<today;
+    return`<div class="row" data-pinrow="${esc(pid)}" data-fid="${esc(fid)}"><span class="pnum" style="background:${st.c};${p.kind==='agalli'?'border-radius:7px':''}">${p.kind?KI[p.kind]:''}${p.n}</span><div class="grow"><b>${esc(p.title||'Ónefndur punktur')}</b><small>${showSheet?esc(name)+(p.page>1?` bls. ${p.page}`:'')+' · ':''}${p.kind?esc(KN[p.kind])+' · ':''}${st.l}${p.fag?' · '+esc(p.fag):''}${p.wname?' · '+esc(p.wname):''}${assigneeLabel(p)?' · '+esc(assigneeLabel(p)):''}${p.due?` · <span style="${late?'color:#d23a3f;font-weight:600':''}">${fmtD(p.due)}</span>`:''}</small></div><span class="chev">›</span></div>`}).join(''):'<div class="empty">Engir punktar hér.</div>'}</div>`;
 }
 $('#view').addEventListener('click',safe(async e=>{
   const t=e.target;let el;
@@ -782,6 +791,7 @@ $('#view').addEventListener('click',safe(async e=>{
   if(el=t.closest('[data-fcat]')){filtCat=el.dataset.fcat;return renderFolder(false)}
   if(el=t.closest('[data-pcat]')){filt.cat=el.dataset.pcat;return renderFolder(false)}
   if(el=t.closest('[data-pco]')){filt.co=el.dataset.pco;return renderFolder(false)}
+  if(el=t.closest('[data-pk]')){filt.k=el.dataset.pk;return renderFolder(false)}
   if(el=t.closest('[data-person]'))return editPerson(el.dataset.person);
   if(el=t.closest('[data-sheet]'))return openSheet(items.find(i=>i.id===el.dataset.sheet));
   if(el=t.closest('[data-tab]')){folderTab=el.dataset.tab;if(folderTab==='punktar')allScAt=0;if(folderTab==='dagbok'||folderTab==='efni')loadProj(folderTab,curFolder().id,true);if(folderTab==='timalina')tlLoad(true);return renderFolder(true)}
@@ -1053,7 +1063,7 @@ function createPin(x,y){
   touch(curSheet.id);addMode=false;updateVbar();renderPins();openPin(id);setTimeout(()=>{const t=$('#p-title');if(t)t.focus()},260);
 }
 function editPin(pid,ch){const rec=SC.get(curSheet.id);if(!rec||!rec.d.pins[pid])return;stamp(rec,curSheet);rec.d.pins[pid]={...rec.d.pins[pid],...ch,updatedAt:Date.now(),updatedBy:me.name||me.email};touch(curSheet.id);render()}
-function renderPins(){const box=$('#pins');if(!box)return;box.innerHTML=sheetPins().map(([id,p])=>`<div class="pin ${id===openPinId?'sel':''} ${p.cust&&p.cust.skipta?'cust':''}" data-pin="${esc(id)}" style="left:${p.x*100}%;top:${p.y*100}%;--c:${(ST[p.status]||ST.opid).c}"><span>${p.n}</span></div>`).join('');renderDims()}
+function renderPins(){const box=$('#pins');if(!box)return;box.innerHTML=sheetPins().map(([id,p])=>`<div class="pin ${id===openPinId?'sel':''} ${p.cust&&p.cust.skipta?'cust':''} ${p.kind?'k-'+p.kind:''}" data-pin="${esc(id)}" style="left:${p.x*100}%;top:${p.y*100}%;--c:${stK(p).c}"><span>${p.kind?KI[p.kind]:''}${p.n}</span></div>`).join('');renderDims()}
 function updateVbar(){
   const b=document.querySelector('[data-v="add"]');if(b)b.classList.toggle('on',addMode);
   const l=document.querySelector('[data-v="list"]');if(l){const o=openCount(sheetPins());l.textContent=`☰ Punktar${o?` (${o})`:''}`}
@@ -1079,15 +1089,18 @@ function renderPanel(full){
   if($('#panel').dataset.mode==='svor')return;
   if($('#panel').dataset.mode==='list'){const sl=$('#slist');if(sl&&!(document.activeElement&&document.activeElement.id==='q'))sl.innerHTML=pinListHTML(sheetPins().map(([pid,p])=>({fid:curSheet.id,pid,p})),false);return}
   const rec=SC.get(curSheet.id),id=openPinId,p=rec&&rec.d.pins[id];if(!p||p.deleted){closePanel();return}
-  const st=ST[p.status]||ST.opid;
+  const st=stK(p),SS=STK[p.kind]||ST;
   const notes=Object.entries(rec.d.notes).filter(([,n])=>n.pinId===id&&!n.deleted).sort((a,b)=>a[1].createdAt-b[1].createdAt);
   const photosHTML=(p.photos||[]).map(ph=>`<div class="ph1" data-photo="${esc(ph.id)}"></div>`).join('')+`<button class="addp" data-pa="photo" aria-label="Bæta við mynd">📷</button>`;
-  const notesHTML=notes.length?notes.map(([nid,n])=>`<div class="note"><div class="who"><b>${esc(n.by===(me.name||me.email)?'Þú':n.by||'Notandi')}</b> · ${fmt(n.createdAt)}</div><p>${esc(n.text)}</p></div>`).join(''):'<div style="color:var(--mut);font-size:14px;margin-bottom:6px">Engar athugasemdir enn.</div>';
-  const seg=Object.entries(ST).map(([k,v])=>`<button data-pa="st" data-v="${k}" class="${p.status===k?'on':''}" style="${p.status===k?`background:${v.c}`:''}">${v.l}</button>`).join('');
+  const notesHTML=notes.length?notes.map(([nid,n])=>`<div class="note${n.ans?' ans':''}"><div class="who">${n.ans?'💬 Svar hönnuðar · ':''}<b>${esc(n.by===(me.name||me.email)?'Þú':n.by||'Notandi')}</b> · ${fmt(n.createdAt)}</div><p>${esc(n.text)}</p></div>`).join(''):'<div style="color:var(--mut);font-size:14px;margin-bottom:6px">Engar athugasemdir enn.</div>';
+  const seg=Object.entries(SS).map(([k,v])=>`<button data-pa="st" data-v="${k}" class="${p.status===k?'on':''}" style="${p.status===k?`background:${v.c}`:''}">${v.l}</button>`).join('');
+  const malH=malBarHTML(p);
   if(full){
-    pb.innerHTML=`<div class="ph"><span class="pnum" id="p-num" style="background:${st.c}">${p.n}</span><input id="p-title" placeholder="Heiti punkts, t.d. Vantar þéttingu" value="${esc(p.title)}"><button class="x" data-pa="close">✕</button></div>
+    pb.innerHTML=`<div class="ph"><span class="pnum" id="p-num" style="background:${st.c}">${p.kind?KI[p.kind]:''}${p.n}</span><input id="p-title" placeholder="Heiti punkts, t.d. Vantar þéttingu" value="${esc(p.title)}"><button class="x" data-pa="close">✕</button></div>
     ${p.cust&&p.cust.skipta?`<div class="custbox">⇄ <b>Viðskiptavinur merkti: skipta út</b><br>${esc(p.cust.nafn||'')}${p.cust.fyrirtaeki?` · ${esc(p.cust.fyrirtaeki)}`:''}${p.cust.netfang?` · <a href="mailto:${esc(p.cust.netfang)}">${esc(p.cust.netfang)}</a>`:''} · ${fmt(p.cust.at)}${p.cust.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(p.cust.athugasemd)}“</div>`:''}</div>`:''}
-    <div class="malbox" id="p-mbox">${mboxHTML(p)}</div>
+    <div class="kseg" id="p-kseg">${Object.entries(KN).map(([k,l])=>`<button data-pa="kind" data-v="${k}" class="${(p.kind||'')===k?'on':''}">${k?KI[k]+' ':''}${l}</button>`).join('')}</div>
+    <div id="p-malbar">${malH}</div>
+    ${p.kind?'':`<div class="malbox" id="p-mbox">${mboxHTML(p)}</div>`}
     <div class="seg" id="p-seg">${seg}</div>
     <label class="fl">Lýsing<textarea id="p-desc" placeholder="Hvað þarf að gera?">${esc(p.desc)}</textarea></label>
     <div class="row2"><label class="fl">Ábyrgð<button type="button" class="pickbtn ${assigneeLabel(p)?'':'empty'}" id="p-assignee" data-pa="assignee">${esc(assigneeLabel(p)||'Velja aðila…')}</button></label><label class="fl">Frestur<input id="p-due" type="date" value="${esc(p.due)}"></label></div>
@@ -1098,11 +1111,13 @@ function renderPanel(full){
     <div class="pbtns"><button class="btn ghost" data-pa="move">✥ Færa punkt</button><button class="btn danger" data-pa="del">Eyða punkti</button></div>`;
     $('#p-photos').dataset.k=photosHTML;$('#p-notes').dataset.k=notesHTML;
   }else{
-    const n=$('#p-num');if(!n)return renderPanel(true);n.style.background=st.c;n.textContent=p.n;
-    document.querySelectorAll('#p-seg button').forEach(b=>{const on=b.dataset.v===p.status;b.classList.toggle('on',on);b.style.background=on?ST[b.dataset.v].c:''});
+    const n=$('#p-num');if(!n)return renderPanel(true);n.style.background=st.c;n.textContent=(p.kind?KI[p.kind]:'')+p.n;
+    if(($('#p-kseg .on')||{}).dataset?.v!==(p.kind||''))return renderPanel(true);
+    document.querySelectorAll('#p-seg button').forEach(b=>{const on=b.dataset.v===p.status;b.classList.toggle('on',on);b.style.background=on?SS[b.dataset.v].c:''});
+    {const mb=$('#p-malbar');if(mb&&!mb.contains(document.activeElement)&&mb.dataset.k!==malH){mb.innerHTML=malH;mb.dataset.k=malH}}
     {const ab=$('#p-assignee');if(ab){const l=assigneeLabel(p);ab.textContent=l||'Velja aðila…';ab.classList.toggle('empty',!l)}}
     for(const f of['title','desc','due']){const el=$('#p-'+f);if(el&&document.activeElement!==el&&!(f in pending))el.value=p[f]||''}
-    {const mb=$('#p-mbox');const ae=document.activeElement;if(mb&&!(mb.contains(ae)&&ae.tagName==='INPUT')&&!MF.some(k=>k in pending)){const hh=mboxHTML(p);if(mb.dataset.k!==hh){mb.innerHTML=hh;mb.dataset.k=hh}}}
+    {const mb=$('#p-mbox');const ae=document.activeElement;if(mb&&!p.kind&&!(mb.contains(ae)&&ae.tagName==='INPUT')&&!MF.some(k=>k in pending)){const hh=mboxHTML(p);if(mb.dataset.k!==hh){mb.innerHTML=hh;mb.dataset.k=hh}}}
     const ph=$('#p-photos');if(ph.dataset.k!==photosHTML){ph.innerHTML=photosHTML;ph.dataset.k=photosHTML}
     const nt=$('#p-notes');if(nt.dataset.k!==notesHTML){nt.innerHTML=notesHTML;nt.dataset.k=notesHTML}
   }
@@ -1112,9 +1127,11 @@ const pending={};let fieldT=null;
 function queueField(f,v){pending[f]=v;clearTimeout(fieldT);fieldT=setTimeout(flushFields,600)}
 function flushFields(){clearTimeout(fieldT);const ch={...pending};for(const k in pending)delete pending[k];if(openPinId&&curSheet&&Object.keys(ch).length)editPin(openPinId,ch)}
 $('#pbody').addEventListener('input',e=>{const m=e.target.id&&e.target.id.match(/^p-(title|desc|due|malB|malH|mInB|mInH|wOrdB|wOrdH|wThick|wGroup)$/);if(m){queueField(m[1],e.target.value);if(MF.includes(m[1]))mResUpd()}if(e.target.id==='q'){filt.q=e.target.value;const sl=$('#slist');if(sl){sl.innerHTML=pinListHTML(sheetPins().map(([pid,p])=>({fid:curSheet.id,pid,p})),false);const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}}});
+$('#pbody').addEventListener('change',e=>{if(!openPinId)return;if(e.target.id==='p-fag')editPin(openPinId,{fag:e.target.value});if(e.target.id==='p-wid'){const w=(tSt.workers||{})[e.target.value];editPin(openPinId,{wid:e.target.value,wname:w?w.name+(w.company?' ('+w.company+')':''):''})}});
 $('#pbody').addEventListener('focusout',e=>{if(/^p-/.test(e.target.id||''))setTimeout(flushFields,0)});
 $('#pbody').addEventListener('click',safe(async e=>{
   const t=e.target;let el;
+  if(el=t.closest('[data-pk]')){filt.k=el.dataset.pk;$('#slist').innerHTML=pinListHTML(sheetPins().map(([pid,p])=>({fid:curSheet.id,pid,p})),false);return}
   if(el=t.closest('[data-filt]')){filt.st=el.dataset.filt;$('#slist').innerHTML=pinListHTML(sheetPins().map(([pid,p])=>({fid:curSheet.id,pid,p})),false);return}
   if(el=t.closest('[data-pinrow]'))return openPin(el.dataset.pinrow,true);
   if(el=t.closest('[data-photo]')){const ph=el.dataset.photo,pid=openPinId;const u=await thumbUrl(ph,'large');return lightbox(u,async()=>{const ok=await ask({title:'Fjarlægja mynd af punkti?',text:'Myndin sjálf verður áfram í möppunni „'+PHOTO_DIR+'“ í OneDrive.',ok:'Fjarlægja',danger:true});if(!ok)return;const p=SC.get(curSheet.id).d.pins[pid];editPin(pid,{photos:(p.photos||[]).filter(x=>x.id!==ph)})})}
@@ -1122,6 +1139,8 @@ $('#pbody').addEventListener('click',safe(async e=>{
   const a=el.dataset.pa,id=openPinId;
   if(a==='close')return closePanel();
   if(a==='st'){flushFields();return editPin(id,{status:el.dataset.v})}
+  if(a==='kind'){flushFields();const v=el.dataset.v;const cur=SC.get(curSheet.id).d.pins[id];if((cur.kind||'')===v)return;const ch={kind:v};if(v&&!cur.fag){const top=trail[2]&&FAGS.find(f=>f.toLowerCase()===trail[2].name.toLowerCase());if(top)ch.fag=top}if(v==='agalli')malTeam();return editPin(id,ch)}
+  if(a==='malnot'){flushFields();return malNotify(id)}
   if(a==='assignee'){flushFields();await ensurePeople();const cur=SC.get(curSheet.id).d.pins[id];const r=await pickPerson(cur&&cur.assigneeId);if(!r)return;
     if(r.isNew){const nid=await editPerson(null);if(nid)editPin(id,{assigneeId:nid,assignee:''});return}
     return editPin(id,{assigneeId:r.id,assignee:''})}
@@ -1195,6 +1214,10 @@ function dashHTML(){
   h+=tlDashHTML();
   {const nr=[];for(const[fid,rec]of SC){if(fid===PEOPLE_ID||!rec||!rec.d||!rec.d.rev)continue;const L=rec.d.rev.log||[];const r=L[L.length-1];if(r&&L.length>1&&r.at>now-7*864e5)nr.push({fid,rec,r})}
    nr.sort((a,b)=>b.r.at-a.r.at);if(nr.length)h+=`<h3>Nýjar útgáfur teikninga</h3><div class="card rows">${nr.slice(0,8).map(({fid,rec,r})=>`<div class="row" data-dsheet="${esc(fid)}"><div class="ico">📐</div><div class="grow"><b>${esc(rec.d.name||'')} · útg. ${esc(r.v)}</b><small>${esc(projOf(rec.d.path))}${r.note?' · '+esc(r.note):''}${r.by?' · '+esc(r.by):''} · ${fmt(r.at)}${rec.d.revCheck?' · ⚠ punktar óyfirfarnir':''}</small></div></div>`).join('')}</div>`}
+  {const M=[];for(const[fid,rec]of SC){if(fid===PEOPLE_ID||!rec||!rec.d)continue;for(const[pid,p]of livePins(rec.d))if((p.kind==='rfi'||p.kind==='agalli')&&p.status!=='lokid')M.push({fid,pid,p,rec})}
+   const rfiO=M.filter(x=>x.p.kind==='rfi'&&x.p.status==='opid'),rfiA=M.filter(x=>x.p.kind==='rfi'&&x.p.status==='vinnsla'),agO=M.filter(x=>x.p.kind==='agalli'&&x.p.status==='opid'),agW=M.filter(x=>x.p.kind==='agalli'&&x.p.status==='vinnsla');
+   if(M.length){const L=[...agW,...rfiA,...rfiO,...agO.sort((a,b)=>(a.p.due||'9').localeCompare(b.p.due||'9'))].slice(0,10);
+     h+=`<h3>Fyrirspurnir og ágallar</h3><div class="dtiles"><div class="dtile"><b>${rfiO.length}</b><span>fyrirspurnir bíða svars</span></div><div class="dtile"><b>${agO.length}</b><span>opnir ágallar</span></div><div class="dtile${agW.length?' bad':''}"><b>${agW.length}</b><span>lagað – bíður samþykktar</span></div></div><div class="card rows" style="margin-top:10px">${L.map(({fid,pid,p,rec})=>{const st=stK(p);return`<div class="row" data-dsheet="${esc(fid)}" data-dpin="${esc(pid)}"><span class="pnum" style="background:${st.c};${p.kind==='agalli'?'border-radius:7px':''}">${KI[p.kind]}${p.n}</span><div class="grow"><b>${esc(p.title||'')}</b><small>${esc(projOf(rec.d.path))} · ${esc(st.l)}${p.fag?' · '+esc(p.fag):''}${p.wname?' · '+esc(p.wname):''}${p.due?' · '+fmtD(p.due):''}</small></div><span class="chev">›</span></div>`}).join('')}</div>`}}
   h+=`<h3 id="dsvor">Nýtt frá viðskiptavinum</h3>`+(cust.length?`<div class="card rows">${cust.slice(0,8).map(({fid,rec,s})=>`<div class="row" data-dsheet="${esc(fid)}"><div class="ico">⇄</div><div class="grow"><b>${esc(s.nafn)}${s.fyrirtaeki?' · '+esc(s.fyrirtaeki):''}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')} · ${s.gluggar&&s.gluggar.length?esc(s.gluggar.length+(s.gluggar.length===1?' gluggi: ':' gluggar: ')+s.gluggar.join(', ')):'engir gluggar merktir'} · ${fmt(s.at)}</small>${s.athugasemd?`<small style="display:block">„${esc(s.athugasemd.slice(0,140))}“</small>`:''}</div><span class="chev">›</span></div>`).join('')}</div>`
     :`<div class="card dpad"><span class="dmut">Engin ný svör síðustu 7 daga.</span></div>`);
   h+=`<h3>Á gjalddaga næstu daga</h3>`+(due.length?`<div class="card rows">${due.slice(0,15).map(({fid,pid,p,rec})=>{const st=ST[p.status]||ST.opid,lt=p.due<today;return`<div class="row" data-pinrow="${esc(pid)}" data-fid="${esc(fid)}"><span class="pnum" style="background:${st.c}">${p.n}</span><div class="grow"><b>${esc(p.title||'Ónefndur punktur')}</b><small>${esc(projOf(rec.d.path))} › ${esc(rec.d.name||'')}${assigneeLabel(p)?' · 👷 '+esc(assigneeLabel(p)):''}</small></div><span class="tchip${lt?' warn':''}">${lt?'⚠ ':''}${esc(fmtDue(p.due))}</span></div>`}).join('')}${due.length>15?`<div class="addrow" data-rtab="punktar">Sjá alla ${due.length} ›</div>`:''}</div>`
@@ -1330,7 +1353,7 @@ async function dimsCanvas(){
 $('#view').addEventListener('click',safe(async ev=>{
   if(view!=='folder')return;const t=ev.target;let el;
   if(el=t.closest('[data-rtab]')){rootTab=el.dataset.rtab;ls.set('vp_roottab',rootTab);if(rootTab==='timalina')tlLoad(true);if(trail.length>1)return openFolder(0);return renderFolder(true)}
-  if(el=t.closest('[data-dsheet]')){const it=await gj(`${D()}/items/${el.dataset.dsheet}`);return openSheet(it)}
+  if(el=t.closest('[data-dsheet]')){const it=await gj(`${D()}/items/${el.dataset.dsheet}`);const dp=el.dataset.dpin,pp=dp&&SC.get(it.id)&&SC.get(it.id).d.pins[dp];return openSheet(it,pp?pp.page||1:1,dp||undefined)}
   if(el=t.closest('[data-enext]')){ev.stopPropagation();const f=curFolder(),x=((projCache.get('efni:'+f.id)||{}).items||{})[el.dataset.enext];if(x)return efniSet(x.id,(x.status||'vantar')==='vantar'?'pantad':'komid');return}
   if(el=t.closest('[data-dphoto]')){const u=await thumbUrl(el.dataset.dphoto,'large');return lightbox(u)}
   if(el=t.closest('[data-dentry]'))return dagbokMenu(el.dataset.dentry);
@@ -1929,6 +1952,31 @@ async function makeFagDirs(){
   if(!miss.length)return toast('Allar fagmöppur eru þegar til');
   if(!await ask({title:'Stofna fagmöppur?',text:`Stofna möppurnar ${miss.join(', ')} í „${f.name}“. Hönnuðir og verktakar sem fá fag sjá aðeins sína möppu.`,ok:'Stofna'}))return;
   for(const n of miss)await ensureDir(f.id,n);toast('Fagmöppur stofnaðar');openFolder(trail.length-1);
+}
+/* ---------------- fyrirspurnir og ágallar ---------------- */
+let malTeamP=null;
+function malTeam(){if(!tLoadedAt&&!malTeamP)malTeamP=tLoad().then(()=>{if(view==='sheet'&&openPinId)renderPanel(false)}).catch(()=>{}).finally(()=>{malTeamP=null});}
+function malWorkers(){const pid=(trail[1]&&trail[1].id)||'';return Object.entries(tSt.workers||{}).filter(([,w])=>!w.deleted&&w.active!==false&&w.access&&w.access[pid]).sort((a,b)=>a[1].name.localeCompare(b[1].name,'is'))}
+function malBarHTML(p){
+  if(!p.kind)return'';if(p.kind==='agalli'&&!tLoadedAt)malTeam();
+  const W=malWorkers();
+  return`<div class="malbar"><div class="row2"><label class="fl" style="margin:0">${p.kind==='rfi'?'Til hönnuðar (fag)':'Fag'}<select id="p-fag"><option value="">– Ekkert –</option>${FAGS.map(f=>`<option${p.fag===f?' selected':''}>${f}</option>`).join('')}</select></label>
+  ${p.kind==='agalli'?`<label class="fl" style="margin:0">Verktaki (tengill)<select id="p-wid"><option value="">– Óúthlutað –</option>${W.map(([id,w])=>`<option value="${esc(id)}"${p.wid===id?' selected':''}>${esc(w.name)}${w.company?' · '+esc(w.company):''}</option>`).join('')}${p.wid&&!W.some(([id])=>id===p.wid)?`<option value="${esc(p.wid)}" selected>${esc(p.wname||'?')}</option>`:''}</select></label>`:`<div class="fl" style="margin:0;align-self:end;font-size:12px;color:var(--mut)">${p.createdBy?'Spurt af '+esc(p.createdBy):''}</div>`}</div>
+  <button class="btn ghost" data-pa="malnot" style="width:100%;margin-top:8px">📣 ${p.kind==='rfi'?'Láta hönnuð vita':'Senda á verktaka'}</button></div>`;
+}
+async function malNotify(id){
+  try{if(!tLoadedAt)await tLoad()}catch(e){}
+  const p=SC.get(curSheet.id).d.pins[id];if(!p)return;const pid=(trail[1]&&trail[1].id)||'';
+  const W=malWorkers().filter(([wid,w])=>p.kind==='agalli'?(p.wid?wid===p.wid:(!p.fag||((w.access[pid].fag||[]).includes(p.fag)))):(w.kind==='honnudur'&&(!p.fag||!(w.access[pid].fag||[]).length||(w.access[pid].fag||[]).includes(p.fag))));
+  if(!W.length)return toast(p.kind==='rfi'?'Enginn hönnuður'+(p.fag?' í '+p.fag:'')+' er með aðgang að verkinu':'Veldu verktaka fyrst',4500);
+  const proj=trail[1]?trail[1].name:'';
+  const msg=w=>p.kind==='rfi'?`Hæ ${(w.name||'').split(' ')[0]}, ný fyrirspurn í ${proj}: „${p.title||''}“ (teikning ${curSheet.name.replace(/\.[^.]+$/,'')}, nr. ${p.n})${p.due?', svar óskast fyrir '+fmtD(p.due):''}.\nSvaraðu hér: ${tUrl(w.token)}`
+    :`Hæ ${(w.name||'').split(' ')[0]}, ágalli í ${proj}: „${p.title||''}“ (teikning ${curSheet.name.replace(/\.[^.]+$/,'')}, nr. ${p.n})${p.due?', skiladagur '+fmtD(p.due):''}.\nOpnaðu hann hér og merktu lagað með mynd: ${tUrl(w.token)}`;
+  const d=$('#dlg'),b=$('#dbox');
+  b.innerHTML=`<h4>${p.kind==='rfi'?'Láta hönnuð vita':'Senda á verktaka'}</h4><p style="font-size:13px">Hver fær skilaboð með sínum eigin tengli.</p><div class="card rows" style="margin:6px 0 0;max-height:50vh;overflow:auto">${W.map(([wid,w])=>`<div class="row"><div class="grow"><b>${esc(w.name)}</b><small>${esc([UKN[w.kind]||'',w.company].filter(Boolean).join(' · '))}</small></div>${w.phone?`<a class="btn ghost" style="padding:6px 10px;text-decoration:none" href="sms:${encodeURIComponent(w.phone)}?&body=${encodeURIComponent(msg(w))}">💬</a>`:''}${w.email?`<a class="btn ghost" style="padding:6px 10px;text-decoration:none" href="mailto:${esc(w.email)}?subject=${encodeURIComponent((p.kind==='rfi'?'Fyrirspurn: ':'Ágalli: ')+(p.title||''))}&body=${encodeURIComponent(msg(w))}">✉️</a>`:''}<button class="btn ghost" style="padding:6px 10px" data-nc="${esc(wid)}">📋</button></div>`).join('')}</div><div class="dbtns"><button class="btn" data-nx="1">Loka</button></div>`;
+  d.classList.add('open');
+  d.onclick=async e=>{let el;if(e.target===d||e.target.closest('[data-nx]')){d.classList.remove('open');d.onclick=null;return}
+    if(el=e.target.closest('[data-nc]')){const w=tSt.workers[el.dataset.nc];try{await navigator.clipboard.writeText(msg(w));toast('Skilaboð afrituð')}catch(x){toast('Gat ekki afritað',3000)}}};
 }
 function showSvor(){
   closePanel();const L=((SC.get(curSheet.id)||{d:{}}).d.custSvor||[]).slice().sort((a,b)=>b.at-a.at);$('#panel').dataset.mode='svor';
