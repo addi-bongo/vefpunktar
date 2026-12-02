@@ -170,7 +170,7 @@ function render(){
 const TLN={gluggar:'🪟 Gluggaafhending',upphaf:'🚧 Verk hefst',lok:'🏁 Verklok',annad:'📌'};
 const STC={opid:['Opið','#dc2626'],vinnsla:['Í vinnslu','#d97706'],lokid:['Lokið','#16a34a']};
 const STK={rfi:{opid:['Opin','#7c3aed'],vinnsla:['Svarað','#2563eb'],lokid:['Lokuð','#16a34a']},agalli:{opid:['Opinn','#dc2626'],vinnsla:['Lagað – bíður samþykktar','#d97706'],lokid:['Samþykkt','#16a34a']}};
-const stOf=p=>(STK[p.kind]||STC)[p.status]||(STK[p.kind]||STC).opid;
+const stOf=p=>{const s=(STK[p.kind]||STC)[p.status]||(STK[p.kind]||STC).opid;return S&&S.worker&&S.worker.area!=='bygg'&&!p.kind&&p.wDone&&p.status!=='lokid'?[s[0]+' · mælt','#1A4FA0']:s};
 const KN={rfi:'Fyrirspurn',agalli:'Ágalli'},KI={rfi:'?',agalli:'!'};
 const FAGS=['Arkitekt','Burðarþol','Lagnir','Rafmagn','Loftræsing','Landslag'];
 const WKN={gluggi:'Gluggi',gler:'Gler',hurd:'Hurð'},WSN={fast:'Fast',opn:'Opnanlegt'};
