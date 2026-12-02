@@ -371,7 +371,7 @@ async function verk(context, req, action, q, A, st, w, now) {
     const notes = {};
     for (const [, n] of Object.entries(d.notes || {})) if (n && !n.deleted && n.pinId) (notes[n.pinId] = notes[n.pinId] || []).push({ text: n.text || "", by: n.by || "", at: n.createdAt || 0, ans: !!n.ans });
     const pins = livePins(d).filter(([, p]) => malVisible(p, a, w)).map(([id, p]) => ({ id, n: p.n, kind: p.kind || "", fag: p.fag || "", wid: p.wid || "", wname: p.wname || "", by: p.createdBy || "", at: p.createdAt || 0, mine: p.wid === w.id || p.byWid === w.id, x: p.x, y: p.y, page: p.page || 1, title: p.title || "", desc: p.desc || "", status: p.status || "opid", due: p.due || "",
-      wKind: p.wKind || "", wSash: p.wSash || "", malB: p.malB || "", malH: p.malH || "", wOrdB: p.wOrdB || "", wOrdH: p.wOrdH || "", wGroup: p.wGroup || "",
+      wKind: p.wKind || "", wSash: p.wSash || "", malB: p.malB || "", malH: p.malH || "", wOrdB: p.wOrdB || "", wOrdH: p.wOrdH || "", wGroup: p.wGroup || "", wDone: !!p.wDone,
       photos: (p.photos || []).map((x) => ({ id: x.id, name: x.name || "" })), notes: (notes[id] || []).sort((x, y) => x.at - y.at) })).sort((x, y) => x.n - y.n);
     context.res = json(200, { id: f.id, name: f.name, mime: f.file.mimeType || "", pdf: /\.pdf$/i.test(f.name), pins, edit: !!a.edit, top: f.top || "", me: { id: w.id, kind: w.kind || "", lead: isLead(w) } }); return;
   }
