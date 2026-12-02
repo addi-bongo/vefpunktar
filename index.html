@@ -331,7 +331,9 @@ const CATS=[['Arkitektúr','#4f6bed'],['Burðarvirki','#8b5cf6'],['Lagnir','#0ea
 const catColor=c=>{const f=CATS.find(x=>x[0]===c);if(f)return f[1];let h=0;for(const ch of String(c))h=(h*31+ch.charCodeAt(0))%360;return c?`hsl(${h},55%,45%)`:'#9aa0a8'};
 const ST={opid:{l:'Opið',c:'#e5484d'},vinnsla:{l:'Í vinnslu',c:'#f5a524'},lokid:{l:'Lokið',c:'#30a46c'}};
 const STK={rfi:{opid:{l:'Opin',c:'#7c3aed'},vinnsla:{l:'Svarað',c:'#2563eb'},lokid:{l:'Lokuð',c:'#30a46c'}},agalli:{opid:{l:'Opinn',c:'#e5484d'},vinnsla:{l:'Lagað – bíður samþykktar',c:'#f5a524'},lokid:{l:'Samþykkt',c:'#30a46c'}}};
-const stK=p=>((STK[p.kind]||ST)[p.status])||(STK[p.kind]||ST).opid;
+/* Verktakar: punktur sem búið er að mæla á verkstað (Merkja mælt) verður blár */
+const MAELT_C='#1A4FA0';
+const stK=p=>{const s=((STK[p.kind]||ST)[p.status])||(STK[p.kind]||ST).opid;return area==='verktakar'&&!p.kind&&p.wDone&&p.status!=='lokid'?{...s,c:MAELT_C}:s};
 const KN={'':'Punktur',agalli:'Ágalli',rfi:'Fyrirspurn'},KI={rfi:'?',agalli:'!'};
 const fmt=ts=>ts?new Date(ts).toLocaleString('is-IS',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const fmtD=d=>d?new Date(d+'T12:00').toLocaleDateString('is-IS',{day:'numeric',month:'short'}):'';
