@@ -64,6 +64,11 @@ input[type=text],input[type=email],textarea,select{width:100%;font:inherit;paddi
 .phb input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .phb:focus-within{outline:2px solid var(--y);outline-offset:2px}
 .hintp{margin:0 0 10px}
+.wnt{flex-basis:100%;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wnt>span{font-size:13px;color:var(--mut);margin-right:2px}
+.wnt button{background:#fff;border:1px solid #d1d5db;border-radius:999px;padding:6px 11px;font:inherit;font-size:14px;cursor:pointer}
+.wnt button[aria-pressed=true]{background:#1A4FA0;border-color:#1A4FA0;color:#fff;font-weight:600}
+.thint{font-size:13px;color:var(--mut);background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin:10px 0 0;line-height:1.45}
 textarea{min-height:90px;resize:vertical}
 [aria-invalid=true]{border-color:var(--err)!important;outline-color:var(--err)}
 .error{color:var(--err);font-size:13px;margin:4px 0 0}
@@ -89,6 +94,9 @@ const token = (location.pathname.match(/^\/g\/([A-Za-z0-9]{20,40})/) || [])[1] |
 let S, sel = new Set(), vz = {s:1,x:0,y:0}, fitS = 1, cur = 0, rsz = null;
 /* myndir sem viðskiptavinur bætir við glugga: pinId -> [{id, url}] (valfrjálst) */
 const PH = new Map(); let phBusy = 0;
+/* hvað þarf á hverjum glugga: 'gler' | 'gluggi' | '' (veit ekki) */
+const WANT = new Map();
+const WOPT = [['gler','Skipta um gler'],['gluggi','Allan gluggann'],['','Veit ekki']];
 const SHT = () => S.sheets[cur];
 
 async function load(){
@@ -146,7 +154,7 @@ function render(){
   drawSheet();
   $('#none').onclick = () => { sel.clear(); upd(); };
   $('#chips').addEventListener('change', e => { const i = e.target.closest('input[data-ph]'); if(i && i.files && i.files[0]) addPhoto(i.dataset.ph, i.files[0]); i && (i.value = ''); });
-  $('#chips').addEventListener('click', e => { const x = e.target.closest('[data-phx]'); if(!x) return; const [id, k] = [x.dataset.phx, +x.dataset.k]; const L = PH.get(id) || []; L.splice(k, 1); PH.set(id, L); upd(); });
+  $('#chips').addEventListener('click', e => { const w = e.target.closest('[data-wnt]'); if(w){ WANT.set(w.dataset.wnt, w.dataset.v); upd(); return; } const x = e.target.closest('[data-phx]'); if(!x) return; const [id, k] = [x.dataset.phx, +x.dataset.k]; const L = PH.get(id) || []; L.splice(k, 1); PH.set(id, L); upd(); });
   $('#f').addEventListener('submit', send);
   for(const n of ['nafn','netfang']) $('#f').elements[n].addEventListener('blur', () => check(n));
   try{ const m = JSON.parse(localStorage.getItem('vp_cust') || 'null'); if(m){ for(const k of ['nafn','netfang','fyrirtaeki']) if(m[k]) $('#f').elements[k].value = m[k]; } }catch(e){}
@@ -181,7 +189,8 @@ function upd(){
         ? groups.map(g => `<div class="grp"><div>${esc(g.name)}</div><div class="chips">${g.ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div></div>`).join('')
         : `<div class="chips">${groups[0].ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div>`)
       + `<p class="muted" style="margin:10px 0 0">${n} ${n===1?'gluggi merktur':'gluggar merktir'}</p>`
-      + `<div class="phl">${groups.flatMap(g => g.ch.map(p => { const L = PH.get(p.id) || []; return `<div class="phr"><b>${esc((multi() ? g.name + ' · ' : '') + p.label)}</b><div class="th">${L.map((m, k) => m.url ? `<img src="${esc(m.url)}" alt="Mynd ${k+1} af glugga ${esc(p.label)}" title="Ýttu til að fjarlægja" data-phx="${esc(p.id)}" data-k="${k}" style="cursor:pointer">` : '<span>Hleð upp…</span>').join('') || '<span>Engin mynd (valfrjálst)</span>'}</div>${L.length < 3 ? `<label class="phb">📷 ${L.length ? 'Önnur mynd' : 'Bæta við mynd'}<input type="file" accept="image/*" data-ph="${esc(p.id)}" aria-label="Bæta við mynd af glugga ${esc(p.label)}"></label>` : ''}</div>`; })).join('')}</div>`
+      + `<p class="thint"><b>Gler eða allur glugginn?</b> Móða eða raki milli glerja, eða sprungið gler → oftast nóg að skipta um gler. Fúi eða mjúkt timbur, leki meðfram karmi eða gluggi sem lokast illa → oftast þarf nýjan glugga. Ef þú ert ekki viss, veldu „Veit ekki“ – við metum það við mælingu.</p>`
+      + `<div class="phl">${groups.flatMap(g => g.ch.map(p => { const L = PH.get(p.id) || []; return `<div class="phr"><b>${esc((multi() ? g.name + ' · ' : '') + p.label)}</b><div class="th">${L.map((m, k) => m.url ? `<img src="${esc(m.url)}" alt="Mynd ${k+1} af glugga ${esc(p.label)}" title="Ýttu til að fjarlægja" data-phx="${esc(p.id)}" data-k="${k}" style="cursor:pointer">` : '<span>Hleð upp…</span>').join('') || '<span>Engin mynd (valfrjálst)</span>'}</div>${L.length < 3 ? `<label class="phb">📷 ${L.length ? 'Önnur mynd' : 'Bæta við mynd'}<input type="file" accept="image/*" data-ph="${esc(p.id)}" aria-label="Bæta við mynd af glugga ${esc(p.label)}"></label>` : ''}<div class="wnt" role="group" aria-label="Hvað þarf á glugga ${esc(p.label)}"><span>Hvað þarf?</span>${WOPT.map(([v, l]) => `<button type="button" data-wnt="${esc(p.id)}" data-v="${v}" aria-pressed="${(WANT.get(p.id) || '') === v}">${l}</button>`).join('')}</div></div>`; })).join('')}</div>`
     : '<p class="muted" style="margin:0">Engir gluggar merktir enn.</p>';
 }
 
@@ -241,7 +250,8 @@ async function send(e){
   if(ok.includes(false)){ f.querySelector('[aria-invalid=true]').focus(); return; }
   if(!sel.size && !confirmEmpty()) return;
   if(phBusy){ $('#err-form').textContent = 'Augnablik – myndir eru enn að hlaðast upp.'; return; }
-  const body = { sel:[...sel], myndir:{} };
+  const body = { sel:[...sel], myndir:{}, thorf:{} };
+  for(const id of sel){ const w = WANT.get(id); if(w) body.thorf[id] = w; }
   for(const id of sel){ const L = (PH.get(id) || []).filter(m => m.id).map(m => m.id); if(L.length) body.myndir[id] = L; }
   for(const k of ['nafn','netfang','fyrirtaeki','athugasemd','gerd','liturInni','liturUti']) body[k] = f.elements[k].value.trim();
   try{ localStorage.setItem('vp_cust', JSON.stringify({nafn:body.nafn, netfang:body.netfang, fyrirtaeki:body.fyrirtaeki})); }catch(_){}
