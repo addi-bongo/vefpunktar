@@ -1112,7 +1112,7 @@ function renderPanel(full){
   const malH=malBarHTML(p);
   if(full){
     pb.innerHTML=`<div class="ph"><span class="pnum" id="p-num" style="background:${st.c}">${p.kind?KI[p.kind]:''}${p.n}</span><input id="p-title" placeholder="Heiti punkts, t.d. Vantar þéttingu" value="${esc(p.title)}"><button class="x" data-pa="close">✕</button></div>
-    ${p.cust&&p.cust.skipta?`<div class="custbox">⇄ <b>Viðskiptavinur merkti: skipta út</b><br>${esc(p.cust.nafn||'')}${p.cust.fyrirtaeki?` · ${esc(p.cust.fyrirtaeki)}`:''}${p.cust.netfang?` · <a href="mailto:${esc(p.cust.netfang)}">${esc(p.cust.netfang)}</a>`:''} · ${fmt(p.cust.at)}${p.cust.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(p.cust.athugasemd)}“</div>`:''}</div>`:''}
+    ${p.cust&&p.cust.skipta?`<div class="custbox">⇄ <b>Viðskiptavinur merkti: skipta út</b><br>${esc(p.cust.nafn||'')}${p.cust.fyrirtaeki?` · ${esc(p.cust.fyrirtaeki)}`:''}${p.cust.netfang?` · <a href="mailto:${esc(p.cust.netfang)}">${esc(p.cust.netfang)}</a>`:''} · ${fmt(p.cust.at)}${custOsk(p.cust)}${p.cust.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(p.cust.athugasemd)}“</div>`:''}</div>`:''}
     <div class="kseg" id="p-kseg">${Object.entries(KN).map(([k,l])=>`<button data-pa="kind" data-v="${k}" class="${(p.kind||'')===k?'on':''}">${k?KI[k]+' ':''}${l}</button>`).join('')}</div>
     <div id="p-malbar">${malH}</div>
     ${p.kind?'':`<div class="malbox" id="p-mbox">${mboxHTML(p)}</div>`}
@@ -2161,9 +2161,11 @@ async function malNotify(id){
   d.onclick=async e=>{let el;if(e.target===d||e.target.closest('[data-nx]')){d.classList.remove('open');d.onclick=null;return}
     if(el=e.target.closest('[data-nc]')){const w=tSt.workers[el.dataset.nc];try{await navigator.clipboard.writeText(msg(w));toast('Skilaboð afrituð')}catch(x){toast('Gat ekki afritað',3000)}}};
 }
+/* Óskir viðskiptavinar úr tenglinum: gerð glugga og litir */
+function custOsk(c){const L=[c.gerd&&['Gerð glugga',c.gerd],c.liturInni&&['Litur inni',c.liturInni],c.liturUti&&['Litur úti',c.liturUti]].filter(Boolean);return L.length?`<div style="margin-top:6px">${L.map(([k,v])=>`<b>${k}:</b> ${esc(v)}`).join(' · ')}</div>`:''}
 function showSvor(){
   closePanel();const L=((SC.get(curSheet.id)||{d:{}}).d.custSvor||[]).slice().sort((a,b)=>b.at-a.at);$('#panel').dataset.mode='svor';
-  $('#pbody').innerHTML=`<div class="ph"><b style="flex:1;font-size:17px">Svör viðskiptavina</b><button class="x" data-pa="close">✕</button></div>${L.map(s=>`<div class="svar"><b>${esc(s.nafn)}</b>${s.fyrirtaeki?` · ${esc(s.fyrirtaeki)}`:''}<br><a href="mailto:${esc(s.netfang)}">${esc(s.netfang)}</a> · ${fmt(s.at)}<div style="margin-top:6px"><b>Gluggar:</b> ${s.gluggar&&s.gluggar.length?esc(s.gluggar.join(', ')):'engir merktir'}</div>${s.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(s.athugasemd)}“</div>`:''}</div>`).join('')||'<div class="empty">Engin svör enn.</div>'}`;
+  $('#pbody').innerHTML=`<div class="ph"><b style="flex:1;font-size:17px">Svör viðskiptavina</b><button class="x" data-pa="close">✕</button></div>${L.map(s=>`<div class="svar"><b>${esc(s.nafn)}</b>${s.fyrirtaeki?` · ${esc(s.fyrirtaeki)}`:''}<br><a href="mailto:${esc(s.netfang)}">${esc(s.netfang)}</a> · ${fmt(s.at)}<div style="margin-top:6px"><b>Gluggar:</b> ${s.gluggar&&s.gluggar.length?esc(s.gluggar.join(', ')):'engir merktir'}${s.myndir?` · 📷 ${s.myndir} ${s.myndir===1?'mynd':'myndir'} (á punktunum)`:''}</div>${custOsk(s)}${s.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(s.athugasemd)}“</div>`:''}</div>`).join('')||'<div class="empty">Engin svör enn.</div>'}`;
   $('#panel').classList.add('open');
 }
 
