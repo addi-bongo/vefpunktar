@@ -1443,7 +1443,6 @@ function tlProjHTML(f){tlLoad(false);if(!tlD)return'<div class="empty"><span cla
   const L=tlItems(f.id),w=tlWarn(f.id);
   let h=`<div class="tbar">${Object.keys(TLT).map(k=>`<button class="btn${k==='gluggar'?'':' ghost'}" data-tlnew="${k}">＋ ${TLT[k][1]}</button>`).join('')}</div>`;
   if(w)h+=`<div class="tlwarn${w.bad?' bad':''}">${esc(w.text)}</div>`;
-  h+=stHistHTML(f.id);
   if(!L.length)return h+'<div class="empty"><b>Engar dagsetningar enn</b>Skráðu hvenær gluggar eru afhentir og hvenær verk á að hefjast.</div>';
   return h+tlGantt(L)+tlAgenda(L,false);
 }
