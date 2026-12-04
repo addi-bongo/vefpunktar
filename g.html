@@ -53,7 +53,17 @@ h1{font-size:clamp(22px,5vw,32px);line-height:1.15;margin:4px 0 6px}
 form{padding:16px;display:grid;gap:14px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 label>span{display:block;font-size:14px;font-weight:600;margin-bottom:5px}
-input[type=text],input[type=email],textarea{width:100%;font:inherit;padding:11px 12px;border:1px solid #d1d5db;border-radius:10px;background:#fff}
+input[type=text],input[type=email],textarea,select{width:100%;font:inherit;padding:11px 12px;border:1px solid #d1d5db;border-radius:10px;background:#fff;color:inherit}
+.phl{display:grid;gap:8px;margin-top:12px}
+.phr{display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.phr>b{min-width:44px;color:#1A4FA0}
+.phr .th{display:flex;gap:6px;flex-wrap:wrap;flex:1}
+.phr .th img{width:52px;height:52px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.phr .th span{font-size:13px;color:var(--mut);align-self:center}
+.phb{display:inline-flex;align-items:center;gap:6px;background:#f3f4f6;border:1px solid var(--line);border-radius:999px;padding:7px 12px;font-size:14px;font-weight:600;cursor:pointer}
+.phb input{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.phb:focus-within{outline:2px solid var(--y);outline-offset:2px}
+.hintp{margin:0 0 10px}
 textarea{min-height:90px;resize:vertical}
 [aria-invalid=true]{border-color:var(--err)!important;outline-color:var(--err)}
 .error{color:var(--err);font-size:13px;margin:4px 0 0}
@@ -77,6 +87,8 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const token = (location.pathname.match(/^\/g\/([A-Za-z0-9]{20,40})/) || [])[1] || (new URLSearchParams(location.search).get('t') || '').replace(/[^A-Za-z0-9]/g,'');
 let S, sel = new Set(), vz = {s:1,x:0,y:0}, fitS = 1, cur = 0, rsz = null;
+/* myndir sem viðskiptavinur bætir við glugga: pinId -> [{id, url}] (valfrjálst) */
+const PH = new Map(); let phBusy = 0;
 const SHT = () => S.sheets[cur];
 
 async function load(){
@@ -110,7 +122,7 @@ function render(){
   </section>
   <section class="card" aria-labelledby="h-sel">
     <h2 id="h-sel">Merktir gluggar</h2>
-    <div class="sel">${pre}<div id="chips" aria-live="polite"></div>
+    <div class="sel">${pre}<p class="muted hintp">📷 Gott er að bæta við mynd af hverjum glugga, t.d. af skemmdum eða móðu – en það er ekki nauðsynlegt.</p><div id="chips" aria-live="polite"></div>
       <div class="tools"><button type="button" id="none">Hreinsa val</button></div></div>
   </section>
   <section class="card" aria-labelledby="h-f">
@@ -121,6 +133,11 @@ function render(){
         <label><span>Netfang <span aria-hidden="true">*</span></span><input type="email" name="netfang" required autocomplete="email" inputmode="email" aria-describedby="err-netfang"><p class="error" id="err-netfang" role="alert"></p></label>
       </div>
       <label><span>Fyrirtæki / húsfélag</span><input type="text" name="fyrirtaeki" autocomplete="organization"></label>
+      <label><span>Gerð glugga</span><select name="gerd"><option value="">Veldu gerð…</option><option value="Timbur">Timbur</option><option value="Ál/Timbur">Ál/Timbur</option><option value="Veit ekki">Veit ekki – óska eftir ráðgjöf</option></select></label>
+      <div class="two">
+        <label><span>Óskir um lit – inni</span><input type="text" name="liturInni" placeholder="T.d. hvítur (RAL 9010)"></label>
+        <label><span>Óskir um lit – úti</span><input type="text" name="liturUti" placeholder="T.d. antrasítgrár (RAL 7016)"></label>
+      </div>
       <label><span>Athugasemd</span><textarea name="athugasemd" placeholder="T.d. ef gluggi er sprunginn, móða milli glerja eða opnanlegt fag stíft"></textarea></label>
       <p class="error" id="err-form" role="alert"></p>
       <button class="btn" type="submit" id="send">Senda merkta glugga</button>
@@ -128,6 +145,8 @@ function render(){
   </section>`;
   drawSheet();
   $('#none').onclick = () => { sel.clear(); upd(); };
+  $('#chips').addEventListener('change', e => { const i = e.target.closest('input[data-ph]'); if(i && i.files && i.files[0]) addPhoto(i.dataset.ph, i.files[0]); i && (i.value = ''); });
+  $('#chips').addEventListener('click', e => { const x = e.target.closest('[data-phx]'); if(!x) return; const [id, k] = [x.dataset.phx, +x.dataset.k]; const L = PH.get(id) || []; L.splice(k, 1); PH.set(id, L); upd(); });
   $('#f').addEventListener('submit', send);
   for(const n of ['nafn','netfang']) $('#f').elements[n].addEventListener('blur', () => check(n));
   try{ const m = JSON.parse(localStorage.getItem('vp_cust') || 'null'); if(m){ for(const k of ['nafn','netfang','fyrirtaeki']) if(m[k]) $('#f').elements[k].value = m[k]; } }catch(e){}
@@ -162,6 +181,7 @@ function upd(){
         ? groups.map(g => `<div class="grp"><div>${esc(g.name)}</div><div class="chips">${g.ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div></div>`).join('')
         : `<div class="chips">${groups[0].ch.map(p => `<span class="chip">${esc(p.label)}</span>`).join('')}</div>`)
       + `<p class="muted" style="margin:10px 0 0">${n} ${n===1?'gluggi merktur':'gluggar merktir'}</p>`
+      + `<div class="phl">${groups.flatMap(g => g.ch.map(p => { const L = PH.get(p.id) || []; return `<div class="phr"><b>${esc((multi() ? g.name + ' · ' : '') + p.label)}</b><div class="th">${L.map((m, k) => m.url ? `<img src="${esc(m.url)}" alt="Mynd ${k+1} af glugga ${esc(p.label)}" title="Ýttu til að fjarlægja" data-phx="${esc(p.id)}" data-k="${k}" style="cursor:pointer">` : '<span>Hleð upp…</span>').join('') || '<span>Engin mynd (valfrjálst)</span>'}</div>${L.length < 3 ? `<label class="phb">📷 ${L.length ? 'Önnur mynd' : 'Bæta við mynd'}<input type="file" accept="image/*" data-ph="${esc(p.id)}" aria-label="Bæta við mynd af glugga ${esc(p.label)}"></label>` : ''}</div>`; })).join('')}</div>`
     : '<p class="muted" style="margin:0">Engir gluggar merktir enn.</p>';
 }
 
@@ -198,6 +218,14 @@ function setupViewer(){
   fit();
 }
 
+/* minnkar mynd í síma áður en hún er send (max 1600 px, JPEG) */
+function shrink(file){ return new Promise((res, rej) => { const u = URL.createObjectURL(file), im = new Image(); im.onload = () => { const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); res(c.toDataURL('image/jpeg', 0.82)); }; im.onerror = () => { URL.revokeObjectURL(u); rej(new Error('Ekki tókst að lesa myndina')); }; im.src = u; }); }
+async function addPhoto(id, file){
+  const L = PH.get(id) || []; if(L.length >= 3) return; const m = {}; L.push(m); PH.set(id, L); phBusy++; upd();
+  try{ const data = await shrink(file); const r = await fetch('/api/g/' + token + '/mynd', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({pin:id, data})}); const d = await r.json().catch(() => ({})); if(!r.ok) throw new Error(d.error || ('Villa ' + r.status)); m.id = d.id; m.url = data; }
+  catch(err){ L.splice(L.indexOf(m), 1); const e = $('#err-form'); if(e) e.textContent = 'Mynd: ' + (err.message || 'tókst ekki að senda'); }
+  finally{ phBusy--; upd(); }
+}
 function check(n){
   const el = $('#f').elements[n]; const v = el.value.trim(); let msg = '';
   if(!v) msg = n === 'nafn' ? 'Vantar nafn.' : 'Vantar netfang.';
@@ -212,8 +240,10 @@ async function send(e){
   const ok = [check('nafn'), check('netfang')];
   if(ok.includes(false)){ f.querySelector('[aria-invalid=true]').focus(); return; }
   if(!sel.size && !confirmEmpty()) return;
-  const body = { sel:[...sel] };
-  for(const k of ['nafn','netfang','fyrirtaeki','athugasemd']) body[k] = f.elements[k].value.trim();
+  if(phBusy){ $('#err-form').textContent = 'Augnablik – myndir eru enn að hlaðast upp.'; return; }
+  const body = { sel:[...sel], myndir:{} };
+  for(const id of sel){ const L = (PH.get(id) || []).filter(m => m.id).map(m => m.id); if(L.length) body.myndir[id] = L; }
+  for(const k of ['nafn','netfang','fyrirtaeki','athugasemd','gerd','liturInni','liturUti']) body[k] = f.elements[k].value.trim();
   try{ localStorage.setItem('vp_cust', JSON.stringify({nafn:body.nafn, netfang:body.netfang, fyrirtaeki:body.fyrirtaeki})); }catch(_){}
   const b = $('#send'); b.disabled = true; b.textContent = 'Sendi…';
   try{
