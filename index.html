@@ -1810,7 +1810,8 @@ function mResHTML(p){const o=ordOf(p),g=p.wKind==='gler';if(!o)return`<span clas
 function mResUpd(){const el=$('#p-mres');if(!el||!curSheet||!openPinId)return;const p=SC.get(curSheet.id).d.pins[openPinId];if(!p)return;const q={...p};for(const k of MF)if(k in pending)q[k]=pending[k];el.innerHTML=mResHTML(q)}
 function mboxHTML(p){const g=p.wKind==='gler',w=p.wKind==='gluggi'||p.wKind==='hurd',me=gMeth(p);
   const lab=g?(me==='lista'?'Mælt yfir glerlista':me==='dags'?'Dagsbirta (sýnilegt gler)':'Glermál'):w?'Steypuop úti':'Mál';
-  let h=segH('wKind',WK,p,'var(--acc)');
+  let h='';const ct=p.cust&&p.cust.skipta&&p.cust.thorf;if(ct&&THL[ct]){const dif=p.wKind&&p.wKind!==ct&&!(ct==='gluggi'&&p.wKind==='hurd');h+=`<div class="dmut" style="margin:0 0 6px">Ósk viðskiptavinar: <b>${esc(THL[ct])}</b>${dif?' · <span style="color:#b45309;font-weight:600">⚠ annað en þið völduð – útskýra í tilboði</span>':''}</div>`}
+  h+=segH('wKind',WK,p,'var(--acc)');
   if(p.wKind)h+=segH('wSash',WS,p,'#141414');
   if((p.wSash==='opn'||p.wKind==='hurd'))h+=segH('wSwing',WSW,p,'#475569');
   if(g)h+=segH('mMeth',GMETH,p,'#475569');
@@ -2162,7 +2163,8 @@ async function malNotify(id){
     if(el=e.target.closest('[data-nc]')){const w=tSt.workers[el.dataset.nc];try{await navigator.clipboard.writeText(msg(w));toast('Skilaboð afrituð')}catch(x){toast('Gat ekki afritað',3000)}}};
 }
 /* Óskir viðskiptavinar úr tenglinum: gerð glugga og litir */
-function custOsk(c){const L=[c.gerd&&['Gerð glugga',c.gerd],c.liturInni&&['Litur inni',c.liturInni],c.liturUti&&['Litur úti',c.liturUti]].filter(Boolean);return L.length?`<div style="margin-top:6px">${L.map(([k,v])=>`<b>${k}:</b> ${esc(v)}`).join(' · ')}</div>`:''}
+const THL={gler:'Skipta um gler',gluggi:'Skipta um allan gluggann'};
+function custOsk(c){const th=c.thorf&&typeof c.thorf==='object'?c.thorf:null;const L=[typeof c.thorf==='string'&&THL[c.thorf]&&['Óskar',THL[c.thorf]],th&&th.gler&&th.gler.length&&['Gler',th.gler.join(', ')],th&&th.gluggi&&th.gluggi.length&&['Allur gluggi',th.gluggi.join(', ')],c.gerd&&['Gerð glugga',c.gerd],c.liturInni&&['Litur inni',c.liturInni],c.liturUti&&['Litur úti',c.liturUti]].filter(Boolean);return L.length?`<div style="margin-top:6px">${L.map(([k,v])=>`<b>${k}:</b> ${esc(v)}`).join(' · ')}</div>`:''}
 function showSvor(){
   closePanel();const L=((SC.get(curSheet.id)||{d:{}}).d.custSvor||[]).slice().sort((a,b)=>b.at-a.at);$('#panel').dataset.mode='svor';
   $('#pbody').innerHTML=`<div class="ph"><b style="flex:1;font-size:17px">Svör viðskiptavina</b><button class="x" data-pa="close">✕</button></div>${L.map(s=>`<div class="svar"><b>${esc(s.nafn)}</b>${s.fyrirtaeki?` · ${esc(s.fyrirtaeki)}`:''}<br><a href="mailto:${esc(s.netfang)}">${esc(s.netfang)}</a> · ${fmt(s.at)}<div style="margin-top:6px"><b>Gluggar:</b> ${s.gluggar&&s.gluggar.length?esc(s.gluggar.join(', ')):'engir merktir'}${s.myndir?` · 📷 ${s.myndir} ${s.myndir===1?'mynd':'myndir'} (á punktunum)`:''}</div>${custOsk(s)}${s.athugasemd?`<div style="margin-top:6px;white-space:pre-wrap">„${esc(s.athugasemd)}“</div>`:''}</div>`).join('')||'<div class="empty">Engin svör enn.</div>'}`;
