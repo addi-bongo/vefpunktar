@@ -207,6 +207,10 @@ module.exports = async function (context, req) {
         if (ok.length) myndBy.set(String(sid), ok.map((id) => ({ id, name: ups[id].name, by: "Viðskiptavinur: " + info.nafn, at: ups[id].at, cust: true })));
       }
       let nMynd = 0;
+      // Hvað þarf á hverjum glugga: gler eða allan gluggann (tómt = veit ekki, metið við mælingu)
+      const thorfBy = new Map();
+      if (b.thorf && typeof b.thorf === "object") for (const [sid, v] of Object.entries(b.thorf).slice(0, 1000)) if (v === "gler" || v === "gluggi") thorfBy.set(String(sid), v);
+      const thAll = { gler: [], gluggi: [] };
       if (!info.nafn || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.netfang)) { context.res = json(400, { error: "Vantar nafn og gilt netfang" }); return; }
       // val: "k:pinId" (ný síða) eða "pinId" (eldri síða, teikning 0)
       const selBy = new Map();
@@ -218,33 +222,37 @@ module.exports = async function (context, req) {
       const all = [];
       for (let k = 0; k < SH.length; k++) {
         const sh = SH[k], sel = selBy.get(k) || new Set(), pre = multi && sh.sheet ? clean(sh.sheet, 40) + ": " : "";
-        let labels = [];
+        let labels = [], th = { gler: [], gluggi: [] }, nm0 = 0;
         await updateJson(`${DATA}/${sh.fileId}.json`, (d) => {
           d.pins = d.pins || {};
-          labels = [];
+          labels = []; th = { gler: [], gluggi: [] }; nm0 = 0;
           for (const [id, p] of pagePins(d, sh)) {
             const was = !!(p.cust && p.cust.skipta);
             if (sel.has(id)) {
               labels.push(label(p));
               const nm = (myndBy.get(k + ":" + id) || (k === 0 ? myndBy.get(id) : null) || []).filter((m) => !(p.photos || []).some((x) => x.id === m.id));
-              nMynd += nm.length;
-              d.pins[id] = { ...p, cust: { skipta: true, ...info, myndir: nm.length + ((p.cust && p.cust.myndir) || 0), at: now, token }, photos: [...(p.photos || []), ...nm], updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+              nm0 += nm.length;
+              const tv = thorfBy.get(k + ":" + id) || (k === 0 ? thorfBy.get(id) : null) || "";
+              if (tv) th[tv].push(label(p));
+              d.pins[id] = { ...p, ...(tv && !p.wKind ? { wKind: tv } : {}), cust: { skipta: true, ...info, thorf: tv, myndir: nm.length + ((p.cust && p.cust.myndir) || 0), at: now, token }, photos: [...(p.photos || []), ...nm], updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
             } else if (was) {
               d.pins[id] = { ...p, cust: { ...p.cust, skipta: false, at: now }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
             }
           }
           if (labels.length || (k === 0 && !all.length && !SH.slice(1).some((x, i) => (selBy.get(i + 1) || new Set()).size)))
-            d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, myndir: nMynd, at: now, token, title: (share.title || "") + (multi && sh.sheet ? " · " + sh.sheet : "") }]).slice(-50);
+            d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, myndir: nm0, thorf: th, at: now, token, title: (share.title || "") + (multi && sh.sheet ? " · " + sh.sheet : "") }]).slice(-50);
           return d;
         });
         all.push(...labels.map((l) => pre + l));
+        nMynd += nm0;
+        for (const t of ["gler", "gluggi"]) thAll[t].push(...th[t].map((l) => pre + l));
       }
       await updateJson(`${DATA}/${SHARE_DIR}/${token}.json`, (d) => {
         d.svor = (d.svor || []).concat([{ ...info, gluggar: all, at: now }]).slice(-50);
         d.lastAt = now;
         return d;
       });
-      const wInfo = { ...info, athugasemd: [info.athugasemd, info.gerd && "Gerð glugga: " + info.gerd, info.liturInni && "Litur inni: " + info.liturInni, info.liturUti && "Litur úti: " + info.liturUti, nMynd && nMynd + " myndir fylgja"].filter(Boolean).join("\n") };
+      const wInfo = { ...info, athugasemd: [info.athugasemd, info.gerd && "Gerð glugga: " + info.gerd, info.liturInni && "Litur inni: " + info.liturInni, info.liturUti && "Litur úti: " + info.liturUti, thAll.gler.length && "Skipta um gler: " + thAll.gler.join(", "), thAll.gluggi.length && "Skipta um allan gluggann: " + thAll.gluggi.join(", "), nMynd && nMynd + " myndir fylgja"].filter(Boolean).join("\n") };
       await notifyWix(share, wInfo, all);
       context.res = json(200, { ok: true, fjoldi: all.length, gluggar: all });
       return;
