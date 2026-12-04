@@ -177,6 +177,9 @@ const PHOTO_DIR = "Myndir punkta";
 const isDraw = (n) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n || "");
 const accOf = (w) => (w.access && typeof w.access === "object" ? w.access : {});
 const STAGES = { maeling: "Mæling", tilbod: "Tilboð sent", framleidsla: "Í framleiðslu", uppsetning: "Uppsetning", lokid: "Lokið", hafnad: "Hafnað" };
+// Verktakar: sitt eigið stöðukerfi (Á lager / Á verkstað / Í vinnslu í stað Uppsetningar)
+const STAGES_V = { ...STAGES, lager: "Á lager", verkstad: "Á verkstað", uppsetning: "Í vinnslu" };
+const stagesOf = (A) => (A && A.key === "verktakar" ? STAGES_V : STAGES);
 async function accessList(w, A, projects) {
   const acc = accOf(w), ids = Object.keys(acc);
   if (!ids.length) return [];
@@ -187,7 +190,7 @@ async function accessList(w, A, projects) {
   for (const id of ids) {
     let name = names.get(id);
     if (!name) { const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name`); if (!r.ok) continue; name = (await r.json()).name; }
-    const s = stages[id] && STAGES[stages[id].s] ? STAGES[stages[id].s] : "";
+    const SG = stagesOf(A), s = stages[id] && SG[stages[id].s] ? SG[stages[id].s] : "";
     out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl, up: !!acc[id].up, fag: fagList(acc[id]) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "is"));
@@ -341,7 +344,7 @@ async function verk(context, req, action, q, A, st, w, now) {
     if (a.docs) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
     let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
     const sg = tl && tl.d && tl.d.stages && tl.d.stages[pid];
-    res.stage = sg && STAGES[sg.s] ? STAGES[sg.s] : "";
+    res.stage = sg && stagesOf(A)[sg.s] ? stagesOf(A)[sg.s] : "";
     if (a.tl) {
       res.timeline = Object.values((tl && tl.d && tl.d.items) || {}).filter((x) => x && x.pid === pid && !x.deleted && x.date)
         .map((x) => ({ type: x.type, date: x.date, label: x.label || "", note: x.note || "", qty: x.qty || "", done: !!x.done })).sort((x, y) => x.date.localeCompare(y.date));
