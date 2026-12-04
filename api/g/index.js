@@ -137,6 +137,40 @@ module.exports = async function (context, req) {
       context.res = { status: 200, isRaw: true, headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=600" }, body: buf };
       return;
     }
+    // Viðskiptavinur hleður upp mynd af glugga (valfrjálst). Fer í „Myndir punkta“ við hlið teikningarinnar.
+    if (req.method === "POST" && part === "mynd") {
+      const b = typeof req.body === "object" && req.body ? req.body : (() => { try { return JSON.parse(req.rawBody || "{}"); } catch (e) { return {}; } })();
+      const sid = String(b.pin || ""), mm = /^(\d{1,2}):(.+)$/.exec(sid), k = mm ? +mm[1] : 0, pinId = mm ? mm[2] : sid;
+      const m = String(b.data || "").match(/^data:image\/(jpeg|png);base64,(.+)$/);
+      if (!SH[k] || !pinId || !m) { context.res = json(400, { error: "Mynd vantar" }); return; }
+      const buf = Buffer.from(m[2], "base64");
+      if (buf.length > 8 * 1024 * 1024) { context.res = json(413, { error: "Myndin er of stór" }); return; }
+      const sc = await readJson(`${DATA}/${SH[k].fileId}.json`);
+      const p = sc && sc.d && sc.d.pins && sc.d.pins[pinId];
+      if (!p || p.deleted || (p.page || 1) !== (SH[k].page || 1)) { context.res = json(404, { error: "Glugginn fannst ekki" }); return; }
+      const n0 = Object.keys(share.uploads || {}).length;
+      if (n0 >= 300) { context.res = json(429, { error: "Of margar myndir á þessum tengli" }); return; }
+      const fr = await g(`${drive()}/items/${encodeURIComponent(SH[k].fileId)}?$select=id,name,parentReference`);
+      if (!fr.ok) { context.res = json(404, { error: "Teikningin fannst ekki" }); return; }
+      const fi = await fr.json(), parent = fi.parentReference && fi.parentReference.id;
+      const PHOTO_DIR = "Myndir punkta";
+      let dir = null;
+      const dr = await g(`${drive()}/items/${encodeURIComponent(parent)}:/${encodeURIComponent(PHOTO_DIR)}?$select=id`);
+      if (dr.ok) dir = await dr.json();
+      else {
+        const c = await g(`${drive()}/items/${encodeURIComponent(parent)}/children`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: PHOTO_DIR, folder: {}, "@microsoft.graph.conflictBehavior": "replace" }) });
+        if (!c.ok) throw new Error("Graph mappa " + c.status);
+        dir = await c.json();
+      }
+      const now = Date.now();
+      const name = `${String(fi.name || "Teikning").replace(/\.[^.]+$/, "")} – punktur ${p.n || ""} – viðskiptavinur – ${new Date(now).toISOString().slice(0, 16).replace("T", " ").replace(":", "")}.${m[1] === "png" ? "png" : "jpg"}`;
+      const up = await g(`${drive()}/items/${dir.id}:/${encodeURIComponent(name)}:/content?@microsoft.graph.conflictBehavior=rename`, { method: "PUT", headers: { "Content-Type": "image/" + m[1] }, body: buf });
+      if (!up.ok) throw new Error("Graph upphal " + up.status);
+      const it = await up.json();
+      await updateJson(`${DATA}/${SHARE_DIR}/${token}.json`, (d) => { d.uploads = d.uploads || {}; d.uploads[it.id] = { pin: sid, name: it.name, at: now }; return d; });
+      context.res = json(200, { ok: true, id: it.id });
+      return;
+    }
     if (part) { context.res = json(404, { error: "Ekki til" }); return; }
 
     const scCache = new Map();
@@ -160,6 +194,19 @@ module.exports = async function (context, req) {
       const info = {
         nafn: clean(b.nafn, 80), netfang: clean(b.netfang, 120), fyrirtaeki: clean(b.fyrirtaeki, 120), athugasemd: clean(b.athugasemd, 2000),
       };
+      // Óskir: gerð glugga og litir (valfrjálst)
+      const gerd = clean(b.gerd, 20);
+      if (["Timbur", "Ál/Timbur", "Veit ekki"].includes(gerd)) info.gerd = gerd;
+      if (clean(b.liturInni, 80)) info.liturInni = clean(b.liturInni, 80);
+      if (clean(b.liturUti, 80)) info.liturUti = clean(b.liturUti, 80);
+      // Myndir sem viðskiptavinur hlóð upp (aðeins þær sem fóru í gegnum /mynd á þessum tengli)
+      const ups = (share.uploads && typeof share.uploads === "object") ? share.uploads : {};
+      const myndBy = new Map();
+      if (b.myndir && typeof b.myndir === "object") for (const [sid, L] of Object.entries(b.myndir).slice(0, 200)) {
+        const ok = (Array.isArray(L) ? L : []).map(String).filter((id) => ups[id] && ups[id].pin === sid).slice(0, 3);
+        if (ok.length) myndBy.set(String(sid), ok.map((id) => ({ id, name: ups[id].name, by: "Viðskiptavinur: " + info.nafn, at: ups[id].at, cust: true })));
+      }
+      let nMynd = 0;
       if (!info.nafn || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(info.netfang)) { context.res = json(400, { error: "Vantar nafn og gilt netfang" }); return; }
       // val: "k:pinId" (ný síða) eða "pinId" (eldri síða, teikning 0)
       const selBy = new Map();
@@ -179,13 +226,15 @@ module.exports = async function (context, req) {
             const was = !!(p.cust && p.cust.skipta);
             if (sel.has(id)) {
               labels.push(label(p));
-              d.pins[id] = { ...p, cust: { skipta: true, nafn: info.nafn, netfang: info.netfang, fyrirtaeki: info.fyrirtaeki, athugasemd: info.athugasemd, at: now, token }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
+              const nm = (myndBy.get(k + ":" + id) || (k === 0 ? myndBy.get(id) : null) || []).filter((m) => !(p.photos || []).some((x) => x.id === m.id));
+              nMynd += nm.length;
+              d.pins[id] = { ...p, cust: { skipta: true, ...info, myndir: nm.length + ((p.cust && p.cust.myndir) || 0), at: now, token }, photos: [...(p.photos || []), ...nm], updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
             } else if (was) {
               d.pins[id] = { ...p, cust: { ...p.cust, skipta: false, at: now }, updatedAt: now, updatedBy: "Viðskiptavinur: " + info.nafn };
             }
           }
           if (labels.length || (k === 0 && !all.length && !SH.slice(1).some((x, i) => (selBy.get(i + 1) || new Set()).size)))
-            d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, at: now, token, title: (share.title || "") + (multi && sh.sheet ? " · " + sh.sheet : "") }]).slice(-50);
+            d.custSvor = (d.custSvor || []).concat([{ ...info, gluggar: labels, myndir: nMynd, at: now, token, title: (share.title || "") + (multi && sh.sheet ? " · " + sh.sheet : "") }]).slice(-50);
           return d;
         });
         all.push(...labels.map((l) => pre + l));
@@ -195,7 +244,8 @@ module.exports = async function (context, req) {
         d.lastAt = now;
         return d;
       });
-      await notifyWix(share, info, all);
+      const wInfo = { ...info, athugasemd: [info.athugasemd, info.gerd && "Gerð glugga: " + info.gerd, info.liturInni && "Litur inni: " + info.liturInni, info.liturUti && "Litur úti: " + info.liturUti, nMynd && nMynd + " myndir fylgja"].filter(Boolean).join("\n") };
+      await notifyWix(share, wInfo, all);
       context.res = json(200, { ok: true, fjoldi: all.length, gluggar: all });
       return;
     }
