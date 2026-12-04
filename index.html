@@ -523,7 +523,7 @@ function setHeader(title,sub,showBack){{const rb=document.getElementById('revban
 function showAreaPick(first){const d=$('#dlg'),b=$('#dbox');
   b.innerHTML=`<h4>${first?'Veldu svæði':'Skipta um svæði'}</h4><p>Hvort svæði hefur sín verkefni, skjöl og tímaskráningu.</p><div class="apick">${Object.entries(AREAS).map(([k,a])=>`<button data-ar="${k}" class="${k===area&&!first?'on':''}" style="background:${a.col}"><i></i><div><b>ARMAÞING</b><span>${a.sub}</span></div></button>`).join('')}</div>${first?'':'<div class="dbtns"><button class="btn ghost" data-ar="">Hætta við</button></div>'}`;
   d.classList.add('open');d.onclick=async ev=>{const t=ev.target.closest('[data-ar]');if(!t){if(ev.target===d&&!first){d.classList.remove('open');d.onclick=null}return}d.classList.remove('open');d.onclick=null;const k=t.dataset.ar;if(!k)return;if(first)localStorage.setItem('vp_area',k);if(k===area&&!first)return;await switchArea(k)}}
-async function switchArea(k){flushAll();area=k;localStorage.setItem('vp_area',k);document.body.dataset.area=k;$('#view').innerHTML='<div class="loading"><span class="spin"></span></div>';
+async function switchArea(k){flushAll();area=k;PST=k==='verktakar'?PST_VERK:PST_BYGG;localStorage.setItem('vp_area',k);document.body.dataset.area=k;$('#view').innerHTML='<div class="loading"><span class="spin"></span></div>';
   try{await initDrive();await loadAcl();openFolder(0);toast(AR().name)}catch(e){if(e instanceof AuthErr)return needLogin();toast('Villa: '+e.message,5000)}}
 $('#title').addEventListener('click',()=>{if(rootItem&&view==='folder'&&trail.length===1)showAreaPick(false)});
 /* aðgangur fólks með Microsoft-innskráningu: stjórnendur og verkefnastjórar */
@@ -1458,7 +1458,10 @@ function tlNewRoot(){const PR=items.filter(i=>i.folder&&!hidden(i)).sort((a,b)=>
   actions(PR.map(p=>({label:'🏗️ '+p.name,fn:()=>actions(Object.keys(TLT).map(k=>({label:TLT[k][0]+' '+TLT[k][1],fn:()=>tlEdit(null,k,p.id,p.name)})))})))}
 function tlOpenProj(pid){if(trail.length!==1)return;const it=items.find(i=>i.id===pid);if(!it)return toast('Verkefnið fannst ekki');folderTab='timalina';return openFolder(0,it)}
 /* staða verkefna */
-const PST={maeling:['Mæling','#2563eb'],tilbod:['Tilboð sent','#d97706'],framleidsla:['Í framleiðslu','#7c3aed'],uppsetning:['Uppsetning','#ea580c'],lokid:['Lokið','#16a34a'],hafnad:['Hafnað','#9ca3af']};
+/* Staða verks: sitt hvort kerfið – Verktakar nota Á lager / Á verkstað / Í vinnslu í stað Uppsetningar (gamla 'uppsetning' birtist sem Í vinnslu) */
+const PST_BYGG={maeling:['Mæling','#2563eb'],tilbod:['Tilboð sent','#d97706'],framleidsla:['Í framleiðslu','#7c3aed'],uppsetning:['Uppsetning','#ea580c'],lokid:['Lokið','#16a34a'],hafnad:['Hafnað','#9ca3af']};
+const PST_VERK={maeling:['Mæling','#2563eb'],tilbod:['Tilboð sent','#d97706'],framleidsla:['Í framleiðslu','#7c3aed'],lager:['Á lager','#0891b2'],verkstad:['Á verkstað','#b45309'],uppsetning:['Í vinnslu','#ea580c'],lokid:['Lokið','#16a34a'],hafnad:['Hafnað','#9ca3af']};
+let PST=area==='verktakar'?PST_VERK:PST_BYGG;
 let stFilt=ls.get('vp_stfilt')||'virk';
 const stOf=pid=>{const x=tlD&&tlD.stages&&tlD.stages[pid];return x&&PST[x.s]?x.s:''};
 const stMatch=pid=>{const s=stOf(pid);return stFilt==='allt'?true:stFilt==='virk'?!['lokid','hafnad'].includes(s):s===stFilt};
