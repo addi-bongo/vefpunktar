@@ -77,6 +77,12 @@ footer{max-width:640px;margin:0 auto;padding:0 18px 30px;color:var(--mut);font-s
 .ust{font-size:14px;margin-top:8px}.ust div{padding:3px 0}
 .pm.k-rfi{border-radius:50%;rotate:0deg;outline:2px dashed #fff;outline-offset:1px}.pm.k-rfi span,.pm.k-agalli span{rotate:0deg}
 .pm.k-agalli{border-radius:4px;rotate:0deg}
+/* Verktakar: minni punktar eftir gerð – gluggi ferningur, gler tígull, hurð hurðarlag, óskilgreint lítill punktur */
+.pm.vs{transform:translate(-50%,-50%);rotate:0deg;min-width:0;width:22px;height:22px;padding:0;border-radius:4px;font-size:11px}
+.pm.vs span{rotate:0deg}
+.pm.vs-gler{rotate:45deg;width:19px;height:19px;border-radius:3px}.pm.vs-gler span{rotate:-45deg}
+.pm.vs-hurd{width:18px;height:26px;border-radius:8px 8px 2px 2px}
+.pm.vs-x{width:16px;height:16px;border-radius:50%;font-size:9px}
 .mrow{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}.mrow:first-of-type{border-top:0}.mrow .g{flex:1;min-width:0}.mrow small{display:block;color:var(--mut);font-size:13px}
 .mk{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;font-size:14px}
 .ans{background:#e8eef8;border-left:3px solid #1A4FA0}
@@ -219,7 +225,7 @@ async function drawSheet(){
   const box=$('#svi');box.style.width=(92*V.zoom)+'%';box.innerHTML='';
   if(D.pdf){try{const lib=await loadPdf();if(!V.pdfDoc||V.pdfId!==D.id){V.pdfDoc=await lib.getDocument(fileUrl(V.proj,D.id,verOf(D.id))).promise;V.pdfId=D.id;return drawSheet()}const pg=await V.pdfDoc.getPage(V.pg);const w=Math.min(2600,Math.max(1200,innerWidth*1.6*V.zoom));const vp0=pg.getViewport({scale:1}),vp=pg.getViewport({scale:w/vp0.width});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise}catch(x){box.innerHTML=`<p style="padding:20px">${esc(x.message)}</p>`;return}}
   else{const im=new Image();im.src=fileUrl(V.proj,D.id,verOf(D.id));im.alt='';box.appendChild(im);await new Promise(r=>{im.onload=im.onerror=r})}
-  for(const p of D.pins.filter(p=>(p.page||1)===V.pg)){const el=document.createElement('div');el.className='pm'+(p.kind?' k-'+p.kind:'');el.dataset.pin=p.id;el.style.left=(p.x*100)+'%';el.style.top=(p.y*100)+'%';el.style.background=stOf(p)[1];el.innerHTML=`<span>${p.kind?KI[p.kind]:''}${p.n}</span>`;box.appendChild(el)}
+  for(const p of D.pins.filter(p=>(p.page||1)===V.pg)){const el=document.createElement('div');el.className='pm'+(p.kind?' k-'+p.kind:'')+(!p.kind&&S&&S.worker&&S.worker.area!=='bygg'?' vs vs-'+({gluggi:1,gler:1,hurd:1}[p.wKind]?p.wKind:'x'):'');el.dataset.pin=p.id;el.style.left=(p.x*100)+'%';el.style.top=(p.y*100)+'%';el.style.background=stOf(p)[1];el.innerHTML=`<span>${p.kind?KI[p.kind]:''}${p.n}</span>`;box.appendChild(el)}
   box.onclick=e=>{if(!V.add||e.target.closest('.pm'))return;const r=box.getBoundingClientRect();const x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;if(x<0||x>1||y<0||y>1)return;malForm(V.add,x,y)};
   addHint();
   if(V.pin)showPin(V.pin);
