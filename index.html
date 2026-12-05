@@ -111,6 +111,15 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .pin span{position:relative;display:grid;place-items:center;height:30px;color:#fff;font-weight:800;font-size:13px}
 .pin.sel{z-index:2}
 .pin.k-rfi::before{border-radius:50%;transform:none}.pin.k-agalli::before{border-radius:6px;transform:none}
+/* Verktakar: minni punktar eftir gerð – gluggi ferningur, gler tígull, hurð hurðarlag, óskilgreint lítill punktur */
+.pin.vs{width:24px;height:24px;transform:translate(-50%,-50%) scale(var(--inv));transform-origin:50% 50%}
+.pin.vs::before{border-width:2px;border-radius:4px;transform:none}
+.pin.vs span{height:24px;font-size:11px}
+.pin.vs-gler::before{transform:rotate(45deg) scale(.8);border-radius:3px}
+.pin.vs-hurd{width:19px;height:28px}.pin.vs-hurd::before{border-radius:9px 9px 2px 2px}.pin.vs-hurd span{height:28px}
+.pin.vs-x{width:17px;height:17px}.pin.vs-x::before{border-radius:50%}.pin.vs-x span{height:17px;font-size:9px}
+.pin.vs.cust::after{width:13px;height:13px;font-size:8px;right:-7px;top:-7px}
+.pin.vs.sel::before{box-shadow:0 0 0 3px #fbba2f,0 2px 6px #0006}
 .kseg{display:flex;gap:6px;margin:8px 0}.kseg button{flex:1;border:1.5px solid var(--line);background:#fff;border-radius:10px;padding:8px 4px;font:inherit;font-size:13px;font-weight:700;color:var(--mut)}.kseg button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .note.ans{background:#e8eef8;border-left:3px solid #1A4FA0}
 .malbar{background:#f7f8fa;border:1px solid var(--line);border-radius:12px;padding:10px;margin:6px 0 10px}.malbar select{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff}
@@ -1079,7 +1088,7 @@ function createPin(x,y){
   touch(curSheet.id);addMode=false;updateVbar();renderPins();openPin(id);setTimeout(()=>{const t=$('#p-title');if(t)t.focus()},260);
 }
 function editPin(pid,ch){const rec=SC.get(curSheet.id);if(!rec||!rec.d.pins[pid])return;stamp(rec,curSheet);rec.d.pins[pid]={...rec.d.pins[pid],...ch,updatedAt:Date.now(),updatedBy:me.name||me.email};touch(curSheet.id);render()}
-function renderPins(){const box=$('#pins');if(!box)return;box.innerHTML=sheetPins().map(([id,p])=>`<div class="pin ${id===openPinId?'sel':''} ${p.cust&&p.cust.skipta?'cust':''} ${p.kind?'k-'+p.kind:''}" data-pin="${esc(id)}" style="left:${p.x*100}%;top:${p.y*100}%;--c:${stK(p).c}"><span>${p.kind?KI[p.kind]:''}${p.n}</span></div>`).join('');renderDims()}
+function renderPins(){const box=$('#pins');if(!box)return;box.innerHTML=sheetPins().map(([id,p])=>`<div class="pin ${id===openPinId?'sel':''} ${p.cust&&p.cust.skipta?'cust':''} ${p.kind?'k-'+p.kind:''}${area==='verktakar'&&!p.kind?' vs vs-'+(WK[p.wKind]?p.wKind:'x'):''}" data-pin="${esc(id)}" style="left:${p.x*100}%;top:${p.y*100}%;--c:${stK(p).c}"><span>${p.kind?KI[p.kind]:''}${p.n}</span></div>`).join('');renderDims()}
 function updateVbar(){
   const b=document.querySelector('[data-v="add"]');if(b)b.classList.toggle('on',addMode);
   const l=document.querySelector('[data-v="list"]');if(l){const o=openCount(sheetPins());l.textContent=`☰ Punktar${o?` (${o})`:''}`}
