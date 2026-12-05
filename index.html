@@ -265,6 +265,7 @@ a.row{color:inherit;text-decoration:none}
 .tlg-s{display:block;font-size:11px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
 .tlsth{margin:0 0 12px;font-size:13px}.tlsth .r{display:flex;gap:8px;align-items:center;margin-top:6px}.tlsth .r small{color:var(--mut)}
 .tlbig{font-size:16px;line-height:1.25}
+.tlrs{font-size:13px;font-weight:700;white-space:nowrap;margin-left:8px;vertical-align:1px}
 .tlm{position:absolute;top:8px;width:13px;height:13px;margin-left:-6.5px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 0 1px #0003;z-index:1}
 .tlm.dia{border-radius:2px;transform:rotate(45deg)}
 .tlm.done{opacity:.4}
@@ -1408,7 +1409,7 @@ function tlRow(x,showProj){const t=TLT[x.type]||TLT.annad,[w,c]=tlWhen(x),d=new 
   /* Verkheiti og magn stórt efst, tegund (Gluggaafhending / Gluggaskipti hefjast …) fyrir neðan */
   const q=tlQty(x),nm=t[0]+' '+(x.label||t[1]),mn=[showProj?tlPname(x):'',q].filter(Boolean).join(' · ');
   const sub=[mn?nm:(x.label?t[1]:''),x.note||''].filter(Boolean).join(' · ');
-  return`<div class="row${x.done?' tldone':''}" data-tlitem="${esc(x.id)}"><div class="tld" style="border-color:${t[2]}"><b>${d.getDate()}</b><span>${tDS[d.getDay()]}</span></div><div class="grow"><b class="tlbig">${esc(mn||nm)}</b>${sub?`<small>${esc(sub)}</small>`:''}</div><span class="tchip ${c}">${esc(w)}</span></div>`}
+  return`<div class="row${x.done?' tldone':''}" data-tlitem="${esc(x.id)}"><div class="tld" style="border-color:${t[2]}"><b>${d.getDate()}</b><span>${tDS[d.getDay()]}</span></div><div class="grow"><b class="tlbig">${esc(mn||nm)}${showProj&&stOf(x.pid)?`<span class="tlrs" style="color:${PST[stOf(x.pid)][1]}">● ${esc(PST[stOf(x.pid)][0])}</span>`:''}</b>${sub?`<small>${esc(sub)}</small>`:''}</div><span class="tchip ${c}">${esc(w)}</span></div>`}
 function tlAgenda(L,showProj){let h='',cur='';for(const x of L){const m=x.date.slice(0,7);if(m!==cur){if(cur)h+='</div>';cur=m;const d=new Date(x.date+'T12:00:00');h+=`<h3>${tML[d.getMonth()]} ${d.getFullYear()}</h3><div class="card rows">`}h+=tlRow(x,showProj)}return h?h+'</div>':''}
 /* Staða verks á tímalínu: núverandi staða við nafn, litur á stiku og merki þar sem staða breyttist */
 function stLog(pid){const x=tlD&&tlD.stages&&tlD.stages[pid];if(!x)return[];const L=Array.isArray(x.log)&&x.log.length?x.log:(x.s?[{s:x.s,at:x.at,by:x.by}]:[]);return L.filter(e=>e&&PST[e.s]&&e.at)}
@@ -1427,7 +1428,7 @@ function tlGantt(L){
     const u=G.find(x=>x.type==='upphaf'),l=[...G].reverse().find(x=>x.type==='lok');let bar='';
     if(u||l){const s0=u?u.date:G[0].date,e0=l?l.date:G[G.length-1].date;if(e0>s0)bar=`<div class="tlbar" style="left:${pc(s0)};width:calc(${pc(e0)} - ${pc(s0)})${stOf(pid)?';background:'+PST[stOf(pid)][1]+'55':''}"></div>`}
     const w=tlWarn(pid);
-    return`<div class="tlg-r" data-tlproj="${esc(pid)}"><div class="tlg-n">${w&&w.bad?'⚠ ':''}${esc(tlPname(G[0]))}${stTagHTML(pid)}</div><div class="tlg-t">${grid(false)}${bar}${SL.get(pid).map(e=>`<span class="tlst" style="left:${pc(isoDay(e.at))};background:${PST[e.s][1]}" title="${esc('Staða: '+PST[e.s][0]+' · '+fmtDue(isoDay(e.at)))}"></span>`).join('')}${G.map(x=>{const t=TLT[x.type]||TLT.annad;return`<span class="tlm${x.type==='gluggar'?' dia':''}${x.done?' done':''}" style="left:${pc(x.date)};background:${t[2]}" title="${esc(t[1]+' · '+fmtDue(x.date)+(tlQty(x)?' · '+tlQty(x):''))}"></span>`}).join('')}</div></div>`}).join('');
+    return`<div class="tlg-r" data-tlproj="${esc(pid)}"><div class="tlg-n">${w&&w.bad?'⚠ ':''}${esc(tlPname(G[0]))}</div><div class="tlg-t">${grid(false)}${bar}${SL.get(pid).map(e=>`<span class="tlst" style="left:${pc(isoDay(e.at))};background:${PST[e.s][1]}" title="${esc('Staða: '+PST[e.s][0]+' · '+fmtDue(isoDay(e.at)))}"></span>`).join('')}${G.map(x=>{const t=TLT[x.type]||TLT.annad;return`<span class="tlm${x.type==='gluggar'?' dia':''}${x.done?' done':''}" style="left:${pc(x.date)};background:${t[2]}" title="${esc(t[1]+' · '+fmtDue(x.date)+(tlQty(x)?' · '+tlQty(x):''))}"></span>`}).join('')}</div></div>`}).join('');
   return`<div class="card tlg"><div class="tlg-r tlg-h"><div class="tlg-n"></div><div class="tlg-t">${grid(true)}</div></div>${rows}<div class="tlg-leg">${Object.entries(TLT).map(([k,t])=>`<span><i class="${k==='gluggar'?'dia':''}" style="background:${t[2]}"></i>${t[1]}</span>`).join('')}<span><i style="background:#64748b;width:3px;height:11px;border-radius:1px"></i>Stöðubreyting</span><span><i style="background:#e5484d;width:2px;border-radius:0"></i>Í dag</span></div></div>`}
 function tlRootHTML(){tlLoad(false);if(!tlD)return'<div class="empty"><span class="spin"></span><br>Sæki tímalínu…</div>';
   const today=isoDay(Date.now()),all=tlItems();
