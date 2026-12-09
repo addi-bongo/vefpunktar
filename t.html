@@ -12,6 +12,12 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
+.inst{max-width:640px;margin:14px auto 0;padding:14px 16px;background:#eef4ff;border:1px solid #c7d7f5;border-radius:16px;font-size:15px}
+.inst>b{font-size:16px}.inst p{margin:6px 0}.inst ol{margin:8px 0;padding-left:22px}.inst li{margin:4px 0}.inst .m{font-size:13px;color:var(--mut)}
+.inst .ik{display:inline-block;border:1.5px solid currentColor;border-radius:4px;padding:0 4px;font-size:12px;line-height:16px}
+.inst .ib{display:flex;gap:8px;margin-top:10px}.inst .ib button{font:inherit;font-weight:700;border-radius:999px;padding:8px 14px;border:1px solid #1A4FA0;background:#1A4FA0;color:#fff;cursor:pointer}.inst .ib button+button{background:#fff;color:#1A4FA0}
+.instl{text-align:center;margin:8px 0 24px}.instl button{font:inherit;font-size:14px;background:none;border:0;color:#1A4FA0;text-decoration:underline;cursor:pointer}
+@media(max-width:680px){.inst{margin:12px 12px 0}}
 :root{--y:#1A4FA0;--ink:#16181d;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f5f4;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
@@ -362,6 +368,30 @@ document.addEventListener('click',async e=>{
 });
 function confirmStop(){const b=document.querySelector('[data-a="ut"]');if(b.dataset.sure)return true;b.dataset.sure='1';b.textContent='Ýttu aftur til að staðfesta';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent='■ Hætta'}},4000);return false}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&S&&!busy&&!V.sheet&&!V.proj)load()});
+
+/* Leiðbeiningar: vista tengilinn sem app á heimaskjá (birtist aðeins í vafra, ekki þegar opnað af heimaskjá) */
+(function(){
+  const ua=navigator.userAgent||'',standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+  const ios=/iPhone|iPad|iPod/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1),android=/Android/.test(ua),inapp=/FBAN|FBAV|FB_IAB|Messenger|Instagram|Line\/|Snapchat/.test(ua);
+  const K='vp_inst_'+(location.pathname.split('/').pop()||'');
+  let st={};try{st=JSON.parse(localStorage.getItem(K)||'{}')}catch(e){}
+  const app=document.getElementById('app');
+  window.showInstall=function(force){
+    const old=document.getElementById('inst');if(old)old.remove();
+    if(standalone||(!ios&&!android&&!force))return;
+    if(!force&&(st.done||(st.later&&Date.now()-st.later<3*864e5)))return;
+    const steps=inapp?[(ios?'Ýttu á ⋯ eða ⬆︎ og veldu <b>„Opna í Safari“</b>':'Ýttu á ⋮ og veldu <b>„Opna í Chrome“</b>')+' – það er ekki hægt að vista appið úr Messenger/Facebook.'] : [];
+    if(ios)steps.push('Ýttu á <b>Deila-táknið</b> <span class="ik">⬆︎</span> (ferningur með ör upp, neðst eða efst í Safari).','Skrunaðu niður og veldu <b>„Bæta á heimaskjá“</b> (Add to Home Screen).','Ýttu á <b>„Bæta við“</b> efst til hægri.');
+    else if(android)steps.push('Ýttu á <b>⋮</b> efst til hægri í Chrome.','Veldu <b>„Bæta á heimaskjá“</b> eða <b>„Setja upp forrit“</b> (Add to Home screen / Install app).','Staðfestu með <b>„Bæta við“</b>.');
+    else steps.push('Opnaðu tengilinn í símanum og fylgdu leiðbeiningunum þar.');
+    const el=document.createElement('section');el.id='inst';el.className='inst';
+    el.innerHTML=`<b>📲 Vistaðu þetta sem app í símanum</b><p>Þá er tímaskráningin alltaf einum smelli frá – opnast eins og app, án vafra.</p><ol>${steps.map(s=>`<li>${s}</li>`).join('')}</ol><p class="m">Armaþing-táknið birtist þá á heimaskjánum. Tengillinn er persónulegur – ekki deila honum.</p><div class="ib"><button type="button" data-inst="done">✓ Ég er búinn</button><button type="button" data-inst="later">Seinna</button></div>`;
+    app.parentNode.insertBefore(el,app);
+  };
+  document.addEventListener('click',e=>{const b=e.target.closest('[data-inst]');if(!b)return;const k=b.dataset.inst;if(k==='show'){showInstall(true);scrollTo(0,0);return}st=k==='done'?{done:1}:{later:Date.now()};try{localStorage.setItem(K,JSON.stringify(st))}catch(x){}const el=document.getElementById('inst');if(el)el.remove()});
+  if(!standalone&&(ios||android)){const f=document.createElement('p');f.className='instl';f.innerHTML='<button type="button" data-inst="show">📲 Hvernig vista ég þetta sem app?</button>';document.body.appendChild(f)}
+  showInstall(false);
+})();
 load();
 </script>
 </body>
