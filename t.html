@@ -142,13 +142,33 @@ async function load(){
 }
 function fail(m){$('#app').innerHTML=`<div class="card"><b>${esc(m)}</b></div>`}
 function sortedProjects(){const L=S.projects.slice();if(here)L.sort((a,b)=>{const da=a.lat!=null?distM(here,a):1e9,db=b.lat!=null?distM(here,b):1e9;return da-db||a.name.localeCompare(b.name,'is')});return L}
-function tabsHTML(){const acc=S.access||[];if(!acc.length||S.worker.clock===false)return'';return`<div class="tabs"><button data-tab="timar" class="${V.tab!=='verk'?'on':''}">⏱ Tímar</button><button data-tab="verk" class="${V.tab==='verk'?'on':''}">🏗️ Verkin mín (${acc.length})</button></div>`}
+/* flipar: Tímar · Tímalína · Verkin mín (verk með „Aðeins tímalínu“ birtast bara í Tímalínu) */
+function tabOk(){const acc=S.access||[];return{timar:S.worker.clock!==false,tl:acc.some(a=>a.tl||a.tlo),verk:acc.some(a=>!a.tlo)}}
+function curTab(){const ok=tabOk();return ok[V.tab]?V.tab:ok.timar?'timar':ok.verk?'verk':ok.tl?'tl':'timar'}
+function tabsHTML(){const acc=S.access||[],ok=tabOk(),cur=curTab();const T=[ok.timar&&['timar','⏱ Tímar'],ok.tl&&['tl','📅 Tímalína'],ok.verk&&['verk',`🏗️ Verkin mín (${acc.filter(a=>!a.tlo).length})`]].filter(Boolean);if(T.length<2)return'';return`<div class="tabs">${T.map(([k,l])=>`<button data-tab="${k}" class="${cur===k?'on':''}">${l}</button>`).join('')}</div>`}
+async function renderTl(){
+  {const ft=document.querySelector('footer');if(ft)ft.style.display='none'}
+  const app=$('#app');
+  if(!V.tlD||Date.now()-(V.tlAt||0)>60000){app.innerHTML=tabsHTML()+'<h1>Tímalína</h1><p class="muted">Sæki dagsetningar…</p>';try{V.tlD=await apiGet('tlall',{});V.tlAt=Date.now();err=''}catch(x){err=x.message}}
+  if(curTab()!=='tl')return;
+  const MN=['janúar','febrúar','mars','apríl','maí','júní','júlí','ágúst','september','október','nóvember','desember'];
+  const today=new Date(Date.now()+skew).toISOString().slice(0,10),D=V.tlD||{items:[]};
+  const L=(D.items||[]).filter(x=>V.tlOld||x.date>=today||!x.done);
+  let h=tabsHTML()+`<h1>Tímalína</h1><p class="muted" style="margin:0 0 14px">Dagsetningar í verkunum þínum</p><div class="err">${esc(err)}</div>`;
+  if(!L.length)h+='<div class="card"><p class="muted" style="margin:0">Engar dagsetningar framundan.</p></div>';
+  let cm='';for(const x of L){const m=x.date.slice(0,7);if(m!==cm){if(cm)h+='</div>';cm=m;h+=`<div class="fh" style="margin:8px 2px 6px">${MN[+m.slice(5)-1]} ${m.slice(0,4)}</div><div class="card" style="padding:2px 16px">`}
+    const late=!x.done&&x.date<today;
+    h+=`<div class="row"><div><b style="font-size:16px">${esc(x.pname)}${x.qty?' · '+esc(x.qty):''}</b>${x.stage?` <span class="st" style="background:#1A4FA0">${esc(x.stage)}</span>`:''}<small style="display:block;color:var(--mut)">${esc(TLN[x.type]||'📌')}${x.label?' – '+esc(x.label):''}${x.note?' · '+esc(x.note):''}</small></div><div style="text-align:right;white-space:nowrap"><b>${dDate(x.date)}</b>${x.done?'<small style="display:block">✓ lokið</small>':late?'<small style="display:block;color:#b91c1c;font-weight:700">liðið</small>':''}</div></div>`}
+  if(cm)h+='</div>';
+  h+=`<button class="back" data-tlold="1">${V.tlOld?'Fela liðnar dagsetningar':'Sýna líka liðnar dagsetningar'}</button>`;
+  app.innerHTML=h;
+}
 function render(){
   clearInterval(tick);
   const acc=S.access||[],clock=S.worker.clock!==false;
   const ft=document.querySelector('footer');if(ft)ft.style.display=clock?'':'none';
   if(!clock&&!acc.length)return fail('Enginn aðgangur hefur verið opnaður fyrir þig enn. Hafðu samband við Armaþing.');
-  if(acc.length&&(!clock||V.tab==='verk'))return renderVerk();
+  {const ct=curTab();if(ct==='tl')return renderTl();if(ct==='verk'&&acc.length)return renderVerk();}
   const o=S.open,first=(S.worker.name||'').split(' ')[0];
   let h=tabsHTML()+`<h1>${o?'Í vinnu':'Góðan dag'}${first?', '+esc(first):''}</h1><p class="muted" style="margin:0 0 14px">${dayLong(Date.now()+skew)}</p><div class="err" id="err">${esc(err)}</div>`;
   if(o){
@@ -198,14 +218,14 @@ function renderVerk(){
     if(P.gat&&P.gat.length)h+=`<div class="card"><b>Gátlistar</b>${P.gat.map(l=>`<div class="prow" data-gat="${esc(l.id)}"><div class="ic">${l.signed?'✅':'📋'}</div><div class="g"><b>${esc(l.name)}</b><small>${l.fag?esc(l.fag)+' · ':''}${l.done}/${l.total} liðir${l.nok?` · <span style="color:var(--bad);font-weight:700">${l.nok} frávik</span>`:''}${l.signed?' · undirritað':''}</small><div class="qbar"><i style="width:${l.total?Math.round(l.done/l.total*100):0}%"></i></div></div><span class="muted">›</span></div>`).join('')}</div>`;
     if(P.fundir&&P.fundir.length)h+=`<div class="card"><b>Verkfundir</b>${P.fundir.map(m=>`<div class="prow" data-fund="${esc(m.id)}"><div class="ic">🗓️</div><div class="g"><b>${esc(m.title||'Verkfundur')}</b><small>${m.date?dDate(m.date):''}${m.open?' · '+m.open+' verkefni opin':''}</small></div><span class="muted">›</span></div>`).join('')}</div>`;
     if(P.perm.up)h+=`<div class="card upl"><b>Hlaða upp teikningum</b><p class="muted" style="margin:4px 0 0">Sama skráarheiti í sömu möppu verður ný útgáfa. Eldri útgáfur geymast.</p><select id="upf">${P.upFolders.map(f=>`<option>${esc(f)}</option>`).join('')}</select><textarea id="upn" placeholder="Hvað breyttist? (valfrjálst, t.d. „Gluggi G4 færður“)"></textarea><label class="btn2" style="display:block;text-align:center">📎 Velja skrár<input type="file" id="upin" multiple accept=".pdf,image/*,.dwg,.dxf,.ifc,.docx,.xlsx" hidden></label><div class="ust" id="upst"></div></div>`;
-    {const groups=new Map();for(const d of P.drawings){const k=d.fag||'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
+    if(!P.perm.tlo){const groups=new Map();for(const d of P.drawings){const k=d.fag||'';if(!groups.has(k))groups.set(k,[]);groups.get(k).push(d)}
      const keys=[...groups.keys()].sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b,'is'));const multi=keys.length>1||keys[0]!=='';
      h+=`<div class="card"><b>Teikningar</b>${P.drawings.length?keys.map(k=>(multi?`<div class="fh">${esc(k||'Almennt')}</div>`:'')+groups.get(k).map(drow).join('')).join(''):'<p class="muted">Engar teikningar.</p>'}</div>`}
     if(P.timeline)h+=`<div class="card"><b>Tímalína</b>${P.timeline.length?P.timeline.map(x=>`<div class="row"><div>${esc(TLN[x.type]||'📌')}${x.label?' – '+esc(x.label):''}<small>${[x.qty,x.note].filter(Boolean).map(esc).join(' · ')}</small></div><div style="text-align:right;white-space:nowrap"><b>${dDate(x.date)}</b>${x.done?'<small>✓ lokið</small>':''}</div></div>`).join(''):'<p class="muted">Engar dagsetningar skráðar.</p>'}</div>`;
     if(P.dagbok&&P.dagbok.length)h+=`<div class="card"><b>Dagbók</b>${P.dagbok.map(x=>`<div class="row" style="display:block"><b>${dDate(x.date)}</b>${x.weather&&x.weather.t!=null?` <span class="muted">· ${Math.round(x.weather.t)}°</span>`:''}<div style="white-space:pre-wrap;margin-top:4px">${esc(x.text)}</div>${x.photos.length?`<div class="phs">${x.photos.map(p=>`<img loading="lazy" src="${fileUrl(pr.id,p.id,'&thumb=1')}" data-full="${fileUrl(pr.id,p.id)}" alt="">`).join('')}</div>`:''}<small>${esc(x.by)}</small></div>`).join('')}</div>`;
     if(P.docs)h+=`<div class="card"><b>Önnur skjöl</b>${P.docs.length?P.docs.map(d=>`<a class="prow" style="text-decoration:none;color:inherit" target="_blank" rel="noopener" href="${fileUrl(pr.id,d.id)}"><div class="ic">📄</div><div class="g"><b>${esc(d.name)}</b><small>${d.folder?esc(d.folder)+' · ':''}${sizeTxt(d.size)}</small></div><span class="muted">↗</span></a>`).join(''):'<p class="muted">Engin önnur skjöl.</p>'}</div>`;
   }else{
-    h+=`<h1>Verkin mín</h1><p class="muted" style="margin:0 0 14px">${first?'Hæ '+esc(first)+' – ':''}hér eru verkin sem þú hefur aðgang að.</p><div class="err">${esc(err)}</div><div class="card">${acc.map(p=>`<div class="prow" data-proj="${esc(p.id)}"><div class="ic">🏗️</div><div class="g"><b>${esc(p.name)}</b><small>${[p.stage,p.edit?'má merkja punkta':'skoðun',p.up&&'hleður upp teikningum',p.fag&&p.fag.length&&p.fag.join(', '),p.docs&&'skjöl',p.tl&&'tímalína'].filter(Boolean).map(esc).join(' · ')}</small></div><span class="muted">›</span></div>`).join('')}</div>`;
+    h+=`<h1>Verkin mín</h1><p class="muted" style="margin:0 0 14px">${first?'Hæ '+esc(first)+' – ':''}hér eru verkin sem þú hefur aðgang að.</p><div class="err">${esc(err)}</div><div class="card">${acc.map(p=>`<div class="prow" data-proj="${esc(p.id)}"><div class="ic">🏗️</div><div class="g"><b>${esc(p.name)}</b><small>${[p.stage,p.edit?'má merkja punkta':'skoðun',p.up&&'hleður upp teikningum',p.fag&&p.fag.length&&p.fag.join(', '),p.docs&&'skjöl',p.tlo?'aðeins tímalína':p.tl&&'tímalína'].filter(Boolean).map(esc).join(' · ')}</small></div><span class="muted">›</span></div>`).join('')}</div>`;
   }
   $('#app').innerHTML=h;
 }
@@ -294,6 +314,7 @@ document.addEventListener('change',async e=>{
 document.addEventListener('click',async e=>{
   const t=e.target;let el;
   if(el=t.closest('[data-tab]')){V.tab=el.dataset.tab;localStorage.setItem('vp_ttab',V.tab);err='';return render()}
+  if(el=t.closest('[data-tlold]')){V.tlOld=!V.tlOld;return renderTl()}
   if(el=t.closest('[data-proj]'))return openProj(el.dataset.proj);
   if(el=t.closest('[data-v]')){const v=el.dataset.v;
     if(v==='list'){V.proj=null;V.P=null;err='';return renderVerk()}
