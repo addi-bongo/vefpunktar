@@ -201,6 +201,7 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .fl{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-bottom:12px}
 .fl input,.fl textarea{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fafbfc;outline:0}
 .fl input:focus,.fl textarea:focus{border-color:var(--acc);background:#fff}
+.dt24{display:flex;align-items:center;gap:6px;margin-top:4px}.dt24 input{flex:2;margin-top:0!important;min-width:0}.dt24 select{flex:1;min-width:0;border:1px solid var(--line);border-radius:10px;padding:9px 6px;font-size:15px;background:#fafbfc}.dt24 b{color:var(--ink,#111)}
 textarea{resize:vertical;min-height:64px}
 .row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.row2>*{min-width:0}
 .shbtns{display:grid;gap:8px;margin-top:12px}.shbtns .btn{display:block;text-align:center;text-decoration:none;width:100%}
@@ -503,14 +504,16 @@ const openCount=pins=>pins.filter(([,p])=>p.status!=='lokid').length;
 
 /* ---------------- toast / dialogs ---------------- */
 let tT;function toast(m,ms=2600){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('show'),ms)}
+/* dagsetning + 24 tíma klukka (í stað datetime-local sem sýnir AM/PM í sumum tækjum) */
+function dt24HTML(i,v){const[dt,tm]=String(v||'').split('T'),[h,m]=String(tm||'').split(':'),P=n=>[...Array(n)].map((_,k)=>String(k).padStart(2,'0'));return`<span class="dt24" data-i="${i}"><input type="date" value="${esc(dt||'')}"><select data-h aria-label="Klukkustund"><option value="">--</option>${P(24).map(x=>`<option${x===h?' selected':''}>${x}</option>`).join('')}</select><b>:</b><select data-m aria-label="Mínútur">${P(60).map(x=>`<option${x===(m||'00').slice(0,2)?' selected':''}>${x}</option>`).join('')}</select></span>`}
 function ask({title,text='',fields=[],ok='Í lagi',danger=false,cancel='Hætta við',extra=''}){
   return new Promise(res=>{
     const d=$('#dlg'),b=$('#dbox');
-    b.innerHTML=`<h4>${esc(title)}</h4>${text?`<p>${esc(text)}</p>`:''}${fields.map((f,i)=>`<label class="fl">${esc(f.label||'')}<input data-i="${i}" type="${f.type||'text'}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}"${f.list?` list="dl${i}"`:''}>${f.list?`<datalist id="dl${i}">${f.list.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}</label>`).join('')}<div class="dbtns">${extra?`<button class="btn danger" data-r="2">${esc(extra)}</button>`:''}${cancel?`<button class="btn ghost" data-r="0">${esc(cancel)}</button>`:''}<button class="btn ${danger?'danger':''}" data-r="1">${esc(ok)}</button></div>`;
+    b.innerHTML=`<h4>${esc(title)}</h4>${text?`<p>${esc(text)}</p>`:''}${fields.map((f,i)=>f.type==='dt24'?`<label class="fl">${esc(f.label||'')}${dt24HTML(i,f.value)}</label>`:`<label class="fl">${esc(f.label||'')}<input data-i="${i}" type="${f.type||'text'}" value="${esc(f.value||'')}" placeholder="${esc(f.ph||'')}"${f.list?` list="dl${i}"`:''}>${f.list?`<datalist id="dl${i}">${f.list.map(o=>`<option value="${esc(o)}">`).join('')}</datalist>`:''}</label>`).join('')}<div class="dbtns">${extra?`<button class="btn danger" data-r="2">${esc(extra)}</button>`:''}${cancel?`<button class="btn ghost" data-r="0">${esc(cancel)}</button>`:''}<button class="btn ${danger?'danger':''}" data-r="1">${esc(ok)}</button></div>`;
     d.classList.add('open');
     const inp=b.querySelector('input');if(inp)setTimeout(()=>{inp.focus();inp.select()},50);
     const done=v=>{d.classList.remove('open');d.onclick=null;b.onkeydown=null;res(v)};
-    const collect=()=>fields.length?[...b.querySelectorAll('input')].map(i=>i.value.trim()):true;
+    const collect=()=>fields.length?fields.map((f,i)=>{const el=b.querySelector(`[data-i="${i}"]`);if(!el)return'';if(f.type==='dt24'){const dt=el.querySelector('input').value,h=el.querySelector('[data-h]').value;return dt&&h?`${dt}T${h}:${el.querySelector('[data-m]').value}`:''}return el.value.trim()}):true;
     d.onclick=e=>{if(e.target===d)return done(null);const r=e.target.closest('[data-r]');if(r)done(r.dataset.r==='1'?collect():r.dataset.r==='2'?'extra':null)};
     b.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')done(collect());if(e.key==='Escape')done(null)};
   });
@@ -1682,7 +1685,7 @@ async function tEditForm(e,isNew){
   const W=Object.entries(tSt.workers).filter(([,w])=>!w.deleted),fields=[];
   if(isNew)fields.push({label:'Starfsmaður',list:W.map(([,w])=>w.name),value:tFw&&tSt.workers[tFw]?tSt.workers[tFw].name:'',ph:'Veldu af listanum'});
   const st0=isNew?(()=>{const d=new Date();d.setHours(8,0,0,0);return d.getTime()})():e.start;
-  fields.push({label:'Verkefni',value:e.pname||'',list:tProjAll().map(p=>p.name),ph:'Veldu af listanum'},{label:'Verkþáttur',value:e.task||'',list:tTasks(),ph:'valfrjálst'},{label:'Byrjaði',type:'datetime-local',value:tLocal(st0)},{label:'Hætti',type:'datetime-local',value:e.end?tLocal(e.end):isNew?tLocal(st0+8.5*36e5):''},{label:'Hlé (mínútur)',type:'number',value:String(isNew?30:Math.round(tBreak(e)/60000))},{label:'Athugasemd',value:e.note||''});
+  fields.push({label:'Verkefni',value:e.pname||'',list:tProjAll().map(p=>p.name),ph:'Veldu af listanum'},{label:'Verkþáttur',value:e.task||'',list:tTasks(),ph:'valfrjálst'},{label:'Byrjaði',type:'dt24',value:tLocal(st0)},{label:'Hætti',type:'dt24',value:e.end?tLocal(e.end):isNew?tLocal(st0+8.5*36e5):''},{label:'Hlé (mínútur)',type:'number',value:String(isNew?30:Math.round(tBreak(e)/60000))},{label:'Athugasemd',value:e.note||''});
   const r=await ask({title:isNew?'Skrá tíma handvirkt':'Leiðrétta skráningu',text:isNew?'':e.wname,fields,ok:'Vista'});
   if(!r)return;
   let i=0,wid=e.wid,wname=e.wname,wco=e.wco;
