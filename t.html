@@ -18,6 +18,7 @@
 .inst .ib{display:flex;gap:8px;margin-top:10px}.inst .ib button{font:inherit;font-weight:700;border-radius:999px;padding:8px 14px;border:1px solid #1A4FA0;background:#1A4FA0;color:#fff;cursor:pointer}.inst .ib button+button{background:#fff;color:#1A4FA0}
 .instl{text-align:center;margin:8px 0 24px}.instl button{font:inherit;font-size:14px;background:none;border:0;color:#1A4FA0;text-decoration:underline;cursor:pointer}
 @media(max-width:680px){.inst{margin:12px 12px 0}}
+.hm24{display:flex;align-items:center;gap:6px}.hm24 select{flex:1;min-width:0}.hm24 b{font-size:18px}
 :root{--y:#1A4FA0;--ink:#16181d;--mut:#6b7280;--line:#e5e7eb;--bg:#f5f5f4;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
 *{box-sizing:border-box}
 body{margin:0;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg)}
@@ -178,7 +179,7 @@ function render(){
   const o=S.open,first=(S.worker.name||'').split(' ')[0];
   let h=tabsHTML()+`<h1>${o?'Í vinnu':'Góðan dag'}${first?', '+esc(first):''}</h1><p class="muted" style="margin:0 0 14px">${dayLong(Date.now()+skew)}</p><div class="err" id="err">${esc(err)}</div>`;
   if(o){
-    if(o.workedMs>10*36e5)h+=`<div class="card" style="border-color:#f59e0b;background:#fffbeb"><b>Gleymdirðu að stimpla þig út?</b><p class="muted" style="margin:4px 0 10px">Þú hefur verið skráð(ur) inn síðan ${esc(day(o.start))} kl. ${hm(o.start)}. Ef þú hættir fyrr geturðu skráð hvenær.</p><label><span>Ég hætti kl.</span><input id="endT" type="time" style="width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:12px"></label><button class="big stop" data-a="utkl">Skrá að ég hætti á þessum tíma</button></div>`;
+    if(o.workedMs>10*36e5)h+=`<div class="card" style="border-color:#f59e0b;background:#fffbeb"><b>Gleymdirðu að stimpla þig út?</b><p class="muted" style="margin:4px 0 10px">Þú hefur verið skráð(ur) inn síðan ${esc(day(o.start))} kl. ${hm(o.start)}. Ef þú hættir fyrr geturðu skráð hvenær.</p><label><span>Ég hætti kl.</span>${hmSel('endT','')}</label><button class="big stop" data-a="utkl">Skrá að ég hætti á þessum tíma</button></div>`;
     h+=`<div class="card"><div class="muted">${esc(o.pname)}${o.task?' · '+esc(o.task):''}</div><div class="timer" id="tm">${dur(o.workedMs)}</div>
       <div>Byrjaði kl. ${hm(o.start)} · ${where(o.startDist,o.radius,o.startLoc)} ${o.onBreak?'<span class="chip brk">☕ Í hléi</span>':''}</div>
       ${o.breaks.length?`<div class="muted" style="margin-top:6px">Hlé: ${o.breaks.map(b=>hm(b.s)+'–'+(b.e?hm(b.e):'…')).join(', ')}</div>`:''}
@@ -199,6 +200,9 @@ function render(){
   $('#app').innerHTML=h;
   if(o&&!o.onBreak){const t0=Date.now(),base=o.workedMs,wk=S.weekMs;tick=setInterval(()=>{const d=Date.now()-t0;const tm=$('#tm');if(tm)tm.textContent=dur(base+d);const w=$('#wk');if(w)w.textContent=hrs(wk+d)},15000)}
 }
+/* 24 tíma klukka (óháð stillingu símans) */
+function hmSel(id,val){const[h,m]=String(val||'').split(':'),P=n=>[...Array(n)].map((_,i)=>String(i).padStart(2,'0'));return`<span class="hm24"${id?` id="${id}"`:''}><select data-h aria-label="Klukkustund">${h?'':'<option value="">--</option>'}${P(24).map(x=>`<option${x===h?' selected':''}>${x}</option>`).join('')}</select><b>:</b><select data-m aria-label="Mínútur">${P(60).map(x=>`<option${x===(m||'00')?' selected':''}>${x}</option>`).join('')}</select></span>`}
+function hmGet(el){if(typeof el==='string')el=document.getElementById(el);if(!el)return'';const h=el.querySelector('[data-h]').value;return h?h+':'+el.querySelector('[data-m]').value:''}
 /* ---------- Skráning eftir á (ef stjórnandi leyfir) ---------- */
 function eaHTML(){
   const n=S.worker.eftiraDays||7,iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},now=Date.now()+skew;
@@ -206,7 +210,7 @@ function eaHTML(){
   const L=sortedProjects(),inp='width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:12px';
   return`<div class="card"><b>📝 Skrá tíma eftir á</b><p class="muted" style="margin:4px 0 10px;font-size:13px">Skráningin fer til yfirferðar. Leyfilegt allt að ${n} daga aftur.</p>
     <label><span>Dagur</span><input id="eaD" type="date" value="${iso(now)}" min="${iso(now-n*864e5)}" max="${iso(now)}" style="${inp}"></label>
-    <div style="display:flex;gap:10px;margin-top:12px"><label style="flex:1"><span>Byrjaði kl.</span><input id="eaF" type="time" value="08:00" style="${inp}"></label><label style="flex:1"><span>Hætti kl.</span><input id="eaT" type="time" value="16:00" style="${inp}"></label></div>
+    <div style="display:flex;gap:10px;margin-top:12px"><label style="flex:1"><span>Byrjaði kl.</span>${hmSel('eaF','08:00')}</label><label style="flex:1"><span>Hætti kl.</span>${hmSel('eaT','16:00')}</label></div>
     <label style="display:block;margin-top:12px"><span>Hlé (mínútur)</span><input id="eaB" type="number" min="0" step="5" value="30" inputmode="numeric" style="${inp}"></label>
     <label style="display:block;margin-top:12px"><span>Verkefni</span><select id="eaP"><option value="">Veldu verkefni…</option>${L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
     ${(S.tasks||[]).length?`<label style="display:block;margin-top:12px"><span>Verkþáttur</span><select id="eaK"><option value="">Veldu verkþátt (valfrjálst)…</option>${S.tasks.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>`:''}
@@ -216,7 +220,7 @@ function eaHTML(){
 }
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-ea]');if(!b||busy)return;
   if(b.dataset.ea==='tog'){V.eaOpen=!V.eaOpen;return render()}
-  const v=id=>(($(id)||{}).value||'').trim(),E=$('#eaErr'),body={date:v('#eaD'),from:v('#eaF'),to:v('#eaT'),brk:+v('#eaB')||0,pid:v('#eaP'),task:v('#eaK'),note:v('#eaN')};
+  const v=id=>(($(id)||{}).value||'').trim(),E=$('#eaErr'),body={date:v('#eaD'),from:hmGet('eaF'),to:hmGet('eaT'),brk:+v('#eaB')||0,pid:v('#eaP'),task:v('#eaK'),note:v('#eaN')};
   if(!body.date||!body.from||!body.to){E.textContent='Veldu dag og tíma.';return}if(!body.pid){E.textContent='Veldu verkefni.';return}
   busy=true;b.disabled=true;b.textContent='Vista…';
   try{await api('eftira',body);V.eaOpen=false;err='';S=await api();setArea();busy=false;render();const c=$('#err');if(c){c.style.color='#166534';c.textContent='✓ Tíminn var skráður og fer til yfirferðar.'}}
@@ -380,7 +384,7 @@ document.addEventListener('click',async e=>{
   if(a==='inn'&&!$('#pid').value){err='Veldu verkefni fyrst.';return render()}
   if(a==='ut'&&!confirmStop())return;
   let endAt=null;
-  if(a==='utkl'){const v=($('#endT')||{}).value;if(!v){err='Veldu hvenær þú hættir.';return render()}const[hh,mm]=v.split(':').map(Number);const d=new Date(S.open.start);d.setHours(hh,mm,0,0);if(d.getTime()<=S.open.start)d.setDate(d.getDate()+1);endAt=d.getTime();if(endAt>Date.now()+skew){err='Tíminn getur ekki verið í framtíðinni.';return render()}}
+  if(a==='utkl'){const v=hmGet('endT');if(!v){err='Veldu hvenær þú hættir.';return render()}const[hh,mm]=v.split(':').map(Number);const d=new Date(S.open.start);d.setHours(hh,mm,0,0);if(d.getTime()<=S.open.start)d.setDate(d.getDate()+1);endAt=d.getTime();if(endAt>Date.now()+skew){err='Tíminn getur ekki verið í framtíðinni.';return render()}}
   busy=true;document.querySelectorAll('.big').forEach(x=>x.disabled=true);b.textContent=a==='hle'||a==='utkl'?'Augnablik…':'Sæki staðsetningu…';
   try{
     const loc=a==='hle'||a==='utkl'?null:await getLoc();if(loc)here=loc;
