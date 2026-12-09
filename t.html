@@ -193,11 +193,35 @@ function render(){
       <button class="big go" data-a="inn">▶ Byrja vinnu</button>
       <p class="muted" style="margin:10px 0 0">${here?`📍 Staðsetning fundin (±${Math.round(here.acc||0)} m)`:S.worker.gps?'<b style="color:#b91c1c">📍 Staðsetning er skilyrði fyrir stimplun hjá þér.</b> Leyfðu staðsetningu þegar síminn spyr. Ef þú hafnaðir áður: iPhone – Stillingar › Persónuvernd › Staðsetning › Safari (eða vafrinn) › „Meðan forritið er í notkun“. Android – haltu fingri á 🔒 við vefslóðina › Heimildir › Staðsetning.':'Leyfðu staðsetningu þegar síminn spyr, svo hægt sé að staðfesta að þú sért á verkstað.'}</p></div>`;
   }
+  if(S.worker.eftira)h+=eaHTML();
   h+=`<div class="card"><div class="tot"><span>Þessi vika</span><b id="wk">${hrs(S.weekMs)}</b></div></div>`;
-  if(S.recent.length)h+=`<div class="card"><b>Síðustu skráningar</b>${S.recent.map(e=>`<div class="row"><div>${esc(e.pname)}${e.task?` <span class="muted">· ${esc(e.task)}</span>`:''}<small>${day(e.start)} · ${hm(e.start)}–${hm(e.end)}${(()=>{const m=Math.round(e.breaks.reduce((s,b)=>s+((b.e||e.end)-b.s),0)/60000);return m?` · hlé ${m} mín`:''})()}</small></div><div style="text-align:right"><b>${hrs(e.workedMs)}</b><small>${e.status==='samthykkt'?'✓ Samþykkt':'Óyfirfarið'}</small></div></div>`).join('')}</div>`;
+  if(S.recent.length)h+=`<div class="card"><b>Síðustu skráningar</b>${S.recent.map(e=>`<div class="row"><div>${esc(e.pname)}${e.task?` <span class="muted">· ${esc(e.task)}</span>`:''}<small>${day(e.start)} · ${hm(e.start)}–${hm(e.end)}${e.src==='eftira'?' · 📝 eftir á':''}${(()=>{const m=Math.round(e.breaks.reduce((s,b)=>s+((b.e||e.end)-b.s),0)/60000);return m?` · hlé ${m} mín`:''})()}</small></div><div style="text-align:right"><b>${hrs(e.workedMs)}</b><small>${e.status==='samthykkt'?'✓ Samþykkt':'Óyfirfarið'}</small></div></div>`).join('')}</div>`;
   $('#app').innerHTML=h;
   if(o&&!o.onBreak){const t0=Date.now(),base=o.workedMs,wk=S.weekMs;tick=setInterval(()=>{const d=Date.now()-t0;const tm=$('#tm');if(tm)tm.textContent=dur(base+d);const w=$('#wk');if(w)w.textContent=hrs(wk+d)},15000)}
 }
+/* ---------- Skráning eftir á (ef stjórnandi leyfir) ---------- */
+function eaHTML(){
+  const n=S.worker.eftiraDays||7,iso=t=>{const d=new Date(t);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},now=Date.now()+skew;
+  if(!V.eaOpen)return`<div class="card"><button class="back" data-ea="tog" style="margin:0;width:100%">📝 Skrá tíma eftir á</button><p class="muted" style="margin:8px 0 0;font-size:13px">Gleymdirðu að stimpla þig? Þú getur skráð allt að ${n} daga aftur í tímann.</p></div>`;
+  const L=sortedProjects(),inp='width:100%;font:inherit;padding:12px;border:1px solid #d1d5db;border-radius:12px';
+  return`<div class="card"><b>📝 Skrá tíma eftir á</b><p class="muted" style="margin:4px 0 10px;font-size:13px">Skráningin fer til yfirferðar. Leyfilegt allt að ${n} daga aftur.</p>
+    <label><span>Dagur</span><input id="eaD" type="date" value="${iso(now)}" min="${iso(now-n*864e5)}" max="${iso(now)}" style="${inp}"></label>
+    <div style="display:flex;gap:10px;margin-top:12px"><label style="flex:1"><span>Byrjaði kl.</span><input id="eaF" type="time" value="08:00" style="${inp}"></label><label style="flex:1"><span>Hætti kl.</span><input id="eaT" type="time" value="16:00" style="${inp}"></label></div>
+    <label style="display:block;margin-top:12px"><span>Hlé (mínútur)</span><input id="eaB" type="number" min="0" step="5" value="30" inputmode="numeric" style="${inp}"></label>
+    <label style="display:block;margin-top:12px"><span>Verkefni</span><select id="eaP"><option value="">Veldu verkefni…</option>${L.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></label>
+    ${(S.tasks||[]).length?`<label style="display:block;margin-top:12px"><span>Verkþáttur</span><select id="eaK"><option value="">Veldu verkþátt (valfrjálst)…</option>${S.tasks.map(t=>`<option>${esc(t)}</option>`).join('')}</select></label>`:''}
+    <label style="display:block;margin-top:12px"><span>Athugasemd (valfrjálst)</span><textarea id="eaN" placeholder="t.d. af hverju skráð eftir á"></textarea></label>
+    <div class="err" id="eaErr"></div>
+    <button class="big go" data-ea="save">Vista skráningu</button><button class="back" data-ea="tog">Hætta við</button></div>`;
+}
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ea]');if(!b||busy)return;
+  if(b.dataset.ea==='tog'){V.eaOpen=!V.eaOpen;return render()}
+  const v=id=>(($(id)||{}).value||'').trim(),E=$('#eaErr'),body={date:v('#eaD'),from:v('#eaF'),to:v('#eaT'),brk:+v('#eaB')||0,pid:v('#eaP'),task:v('#eaK'),note:v('#eaN')};
+  if(!body.date||!body.from||!body.to){E.textContent='Veldu dag og tíma.';return}if(!body.pid){E.textContent='Veldu verkefni.';return}
+  busy=true;b.disabled=true;b.textContent='Vista…';
+  try{await api('eftira',body);V.eaOpen=false;err='';S=await api();setArea();busy=false;render();const c=$('#err');if(c){c.style.color='#166534';c.textContent='✓ Tíminn var skráður og fer til yfirferðar.'}}
+  catch(x){busy=false;b.disabled=false;b.textContent='Vista skráningu';E.textContent=x.message}
+});
 /* ---------- Verkin mín ---------- */
 const TLN={gluggar:'🪟 Gluggaafhending',upphaf:'🚧 Verk hefst',lok:'🏁 Verklok',annad:'📌'};
 const STC={opid:['Opið','#dc2626'],vinnsla:['Í vinnslu','#d97706'],lokid:['Lokið','#16a34a']};
