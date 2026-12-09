@@ -19,7 +19,8 @@ const AREAS = [
 const AREA_DIRS = AREAS.map((a) => a.dir);
 const TOKEN_RE = /^[A-Za-z0-9]{20,40}$/;
 const DEFAULT_TASKS = ["Gluggaskipti", "Smíði", "Frágangur", "Niðurrif", "Viðgerðir", "Akstur", "Annað"];
-const needGps = (st, w) => w.gps === "krafist" || (!!(st && st.gpsAll) && w.gps !== "valfrjalst");
+// Staðsetning: verkstjórar hafa val sjálfgefið (nema stillt sé sérstaklega á „krafist“)
+const needGps = (st, w) => w.gps === "krafist" || (!!(st && st.gpsAll) && w.gps !== "valfrjalst" && !(!w.gps && w.kind === "verkstjori"));
 const tasksOf = (st) => (Array.isArray(st && st.tasks) && st.tasks.length ? st.tasks : DEFAULT_TASKS).map((x) => String(x).slice(0, 40));
 
 let appTok = null;
@@ -191,7 +192,7 @@ async function accessList(w, A, projects) {
     let name = names.get(id);
     if (!name) { const r = await g(`${drive()}/items/${encodeURIComponent(id)}?$select=id,name`); if (!r.ok) continue; name = (await r.json()).name; }
     const SG = stagesOf(A), s = stages[id] && SG[stages[id].s] ? SG[stages[id].s] : "";
-    out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl, up: !!acc[id].up, fag: fagList(acc[id]) });
+    out.push({ id, name, stage: s, edit: !!acc[id].edit, docs: !!acc[id].docs, tl: !!acc[id].tl || !!acc[id].tlo, tlo: !!acc[id].tlo, up: !!acc[id].up, fag: fagList(acc[id]) });
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, "is"));
 }
@@ -295,6 +296,8 @@ async function verk(context, req, action, q, A, st, w, now) {
   const pid = String(q.pid || b.pid || "");
   const a = acc[pid];
   if (!a) throw new UErr(403, "Þú hefur ekki aðgang að þessu verki");
+  // „Aðeins tímalína“: engar teikningar, punktar eða skjöl
+  if (a.tlo && action !== "verk") throw new UErr(403, "Þú hefur aðeins aðgang að tímalínu þessa verks");
   const pr = await g(`${drive()}/items/${encodeURIComponent(pid)}?$select=id,name,folder,parentReference`);
   if (!pr.ok) throw new UErr(404, "Verkið fannst ekki");
   const proj = await pr.json();
@@ -309,7 +312,7 @@ async function verk(context, req, action, q, A, st, w, now) {
     return f;
   };
   if (action === "verk" && req.method === "GET") {
-    const all = [], mal = []; await listTree(pid, 0, all, "");
+    const all = [], mal = []; if (!a.tlo) await listTree(pid, 0, all, "");
     const files = all.filter((x) => fagOk(a, x.folder.split(" / ")[0]));
     const drawings = [];
     for (const f of files.filter((x) => isDraw(x.name))) {
@@ -328,24 +331,24 @@ async function verk(context, req, action, q, A, st, w, now) {
       drawings.push({ ...f, pins, open, rev, fag: FAG_LC.has(lcs(top)) ? top : "" });
     }
     const fl = fagList(a);
-    const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !!a.edit, docs: !!a.docs, tl: !!a.tl, up: !!a.up, fag: fl }, upFolders: a.up ? (fl.length ? fl : FAGS) : [], drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
+    const res = { project: { id: proj.id, name: proj.name }, perm: { edit: !a.tlo && !!a.edit, docs: !a.tlo && !!a.docs, tl: !!a.tl || !!a.tlo, tlo: !!a.tlo, up: !a.tlo && !!a.up, fag: fl }, upFolders: a.up ? (fl.length ? fl : FAGS) : [], drawings: drawings.sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is")) };
     {
       let gq = null; try { gq = await readJson(`${DATA}/gaedi/${pid}.json`); } catch (e) {}
       const gd = (gq && gq.d) || {};
-      res.gat = Object.values(gd.lists || {}).filter((l) => l && !l.deleted && fagOk(a, l.fag)).map((l) => gatSum(l)).sort((x, y) => (!!x.signed - !!y.signed) || (y.at - x.at));
+      res.gat = a.tlo ? [] : Object.values(gd.lists || {}).filter((l) => l && !l.deleted && fagOk(a, l.fag)).map((l) => gatSum(l)).sort((x, y) => (!!x.signed - !!y.signed) || (y.at - x.at));
       const ms = Object.values(gd.meetings || {}).filter((m) => m && !m.deleted);
       res.fverk = [];
       for (const m of ms) for (const x of m.actions || []) if (x && !x.deleted && x.wid === w.id) res.fverk.push({ mid: m.id, aid: x.id, text: x.text || "", due: x.due || "", done: !!x.done, mtitle: m.title || "", mdate: m.date || "" });
-      if (a.tl) res.fundir = ms.map((m) => ({ id: m.id, date: m.date || "", title: m.title || "", open: (m.actions || []).filter((x) => x && !x.deleted && !x.done).length })).sort((x, y) => String(y.date).localeCompare(String(x.date)));
+      if (a.tl && !a.tlo) res.fundir = ms.map((m) => ({ id: m.id, date: m.date || "", title: m.title || "", open: (m.actions || []).filter((x) => x && !x.deleted && !x.done).length })).sort((x, y) => String(y.date).localeCompare(String(x.date)));
     }
     res.mal = mal.sort((x, y) => (x.status === "lokid") - (y.status === "lokid") || (y.upd - x.upd));
     res.me = { id: w.id, kind: w.kind || "", lead: isLead(w) };
     if (isLead(w)) res.team = Object.entries(st.workers || {}).filter(([id, x]) => x && !x.deleted && x.active !== false && accOf(x)[pid]).map(([id, x]) => ({ id, name: x.name, company: x.company || "", kind: x.kind || "", fag: fagList(accOf(x)[pid]) }));
-    if (a.docs) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
+    if (a.docs && !a.tlo) res.docs = files.filter((x) => !isDraw(x.name) && !/\.json$/i.test(x.name)).sort((x, y) => (x.folder + x.name).localeCompare(y.folder + y.name, "is"));
     let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
     const sg = tl && tl.d && tl.d.stages && tl.d.stages[pid];
     res.stage = sg && stagesOf(A)[sg.s] ? stagesOf(A)[sg.s] : "";
-    if (a.tl) {
+    if (a.tl || a.tlo) {
       res.timeline = Object.values((tl && tl.d && tl.d.items) || {}).filter((x) => x && x.pid === pid && !x.deleted && x.date)
         .map((x) => ({ type: x.type, date: x.date, label: x.label || "", note: x.note || "", qty: x.qty || "", done: !!x.done })).sort((x, y) => x.date.localeCompare(y.date));
       let db = null; try { db = await readJson(`${DATA}/dagbok/${pid}.json`); } catch (e) {}
@@ -518,6 +521,17 @@ module.exports = async function (context, req) {
 
     const now = Date.now();
     const q = req.query || {};
+    // Tímalína starfsmanns: allar dagsetningar í verkum sem hann hefur tímalínuaðgang að
+    if (action === "tlall" && req.method === "GET") {
+      const acc = accOf(w), ids = Object.keys(acc).filter((id) => acc[id] && (acc[id].tl || acc[id].tlo));
+      const L = await accessList({ ...w, access: Object.fromEntries(ids.map((id) => [id, acc[id]])) }, A, null);
+      const P = new Map(L.map((p) => [p.id, p]));
+      let tl = null; try { tl = await readJson(`${DATA}/timalina/allt.json`); } catch (e) {}
+      const items = Object.values((tl && tl.d && tl.d.items) || {}).filter((x) => x && !x.deleted && x.date && P.has(x.pid))
+        .map((x) => ({ pid: x.pid, pname: P.get(x.pid).name, stage: P.get(x.pid).stage || "", type: x.type, date: x.date, label: x.label || "", note: x.note || "", qty: x.qty || "", done: !!x.done }))
+        .sort((x, y) => x.date.localeCompare(y.date));
+      context.res = json(200, { items, projects: L.map((p) => ({ id: p.id, name: p.name, stage: p.stage })) }); return;
+    }
     if (VERK_ACTIONS.includes(action)) { await verk(context, req, action, q, A, st, { ...w, id: wid }, now); return; }
     const cm = monthKey(now), pm = prevMonth(now);
     const findOpen = async () => {
