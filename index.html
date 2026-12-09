@@ -1632,7 +1632,7 @@ function tYfirlitHTML(){
   if(L.length)h+=`<div class="card"><table class="mtab" style="margin:0"><tr><th>Starfsmaður</th><th>Klst</th><th>Skrán.</th><th>Óyfirfarið</th></tr>${Object.entries(per).sort((x,y)=>x[1].n.localeCompare(y[1].n,'is')).map(([k,p])=>`<tr data-tsel-w="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td>${p.c}</td><td>${p.pend||''}</td></tr>`).join('')}</table></div>`;
   if(L.length){const pp={};for(const e of L){const k=e.pid;pp[k]=pp[k]||{n:e.pname,ms:0,c:0,t:{}};const w=tWorked(e,now);pp[k].ms+=w;pp[k].c++;const tk=e.task||'Óflokkað';pp[k].t[tk]=(pp[k].t[tk]||0)+w}
     h+=`<h3>Eftir verkefnum</h3><div class="card"><table class="mtab" style="margin:0"><tr><th>Verkefni</th><th>Klst</th><th>Verkþættir</th></tr>${Object.entries(pp).sort((x,y)=>y[1].ms-x[1].ms).map(([k,p])=>`<tr data-tsel-p="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td style="font-size:12px;color:var(--mut)">${Object.entries(p.t).sort((x,y)=>y[1]-x[1]).map(([t,ms])=>`${esc(t)} ${tH(ms)}`).join(' · ')}</td></tr>`).join('')}</table></div>`}
-  h+=`<div class="tbar"><button class="btn ghost" data-tact="new">＋ Skrá tíma</button><button class="btn ghost" data-tact="csv">⬇ Excel (CSV)</button>${pend?`<button class="btn" data-tact="appall">✓ Samþykkja (${pend})</button>`:''}</div>`;
+  h+=`<div class="tbar"><button class="btn ghost" data-tact="new">＋ Skrá tíma</button><button class="btn ghost" data-tact="csv">⬇ Excel (CSV)</button>${role==='admin'?'<button class="btn ghost" data-tact="clk">📥 Úr Clockify</button>':''}${pend?`<button class="btn" data-tact="appall">✓ Samþykkja (${pend})</button>`:''}</div>`;
   const days={};for(const e of L){const k=tDay(e.start);(days[k]=days[k]||[]).push(e)}
   h+=Object.keys(days).sort((x,y)=>y-x).map(k=>`<h3>${esc(tD(+k))} · ${tH(days[k].reduce((s,e)=>s+tWorked(e,now),0))} klst</h3><div class="card rows">${days[k].map(e=>tRow(e,now)).join('')}</div>`).join('')||`<div class="empty"><b>Engar skráningar á tímabilinu</b>${Object.keys(W).length?'':'Byrjaðu á að bæta við starfsmönnum í flipanum „Starfsmenn“ og senda þeim tengil.'}</div>`;
   return h;
@@ -1684,6 +1684,60 @@ async function tEditForm(e,isNew){
   const patch={pid:pr.id,pname:pr.name,task,start:s,end:en,note,breaks:bm?[{s,e:s+bm*60000,man:true}]:[],status:en?(e.status==='samthykkt'?'samthykkt':'lokid'):'opin'};
   if(isNew)return tSaveEntry({id:uid(),wid,wname,wco,radius:null,startLoc:null,endLoc:null,startDist:null,endDist:null,createdAt:Date.now(),src:'stjornandi',by:me.name||me.email,...patch},{},true);
   return tSaveEntry(e,{...patch,edited:{by:me.name||me.email,at:Date.now(),orig:e.edited?e.edited.orig:{start:e.start,end:e.end}}});
+}
+/* ---- Innflutningur úr Clockify (CSV úr „Detailed“-skýrslu) – aðeins færslur frá þessu ári ---- */
+function csvParse(txt){txt=String(txt||'').replace(/^\uFEFF/,'');const l0=txt.split('\n')[0]||'',sep=(l0.match(/;/g)||[]).length>(l0.match(/,/g)||[]).length?';':',';const R=[];let row=[],f='',q=false;
+  for(let i=0;i<txt.length;i++){const c=txt[i];if(q){if(c==='"'){if(txt[i+1]==='"'){f+='"';i++}else q=false}else f+=c}else if(c==='"')q=true;else if(c===sep){row.push(f);f=''}else if(c==='\n'){row.push(f.replace(/\r$/,''));R.push(row);row=[];f=''}else f+=c}
+  if(f||row.length){row.push(f.replace(/\r$/,''));R.push(row)}return R.filter(r=>r.some(x=>String(x).trim()))}
+async function tClockify(){
+  const inp=document.createElement('input');inp.type='file';inp.accept='.csv,text/csv';
+  const file=await new Promise(r=>{inp.onchange=()=>r(inp.files&&inp.files[0]);inp.click()});if(!file)return;
+  const R=csvParse(await file.text());if(R.length<2)return toast('Skráin er tóm');
+  const hd=R[0].map(x=>String(x).trim().toLowerCase()),ix=n=>hd.findIndex(h=>n.includes(h));
+  const I={p:ix(['project']),u:ix(['user']),em:ix(['email']),d:ix(['description']),t:ix(['task']),sd:ix(['start date']),st:ix(['start time']),ed:ix(['end date']),et:ix(['end time']),dur:ix(['duration (decimal)'])};
+  if(I.u<0||I.sd<0||I.st<0)return toast('Þetta lítur ekki út eins og Clockify „Detailed“-skýrsla (dálkana User, Start Date og Start Time vantar)',7000);
+  const sl=R.slice(1).flatMap(r=>[r[I.sd],I.ed>=0?r[I.ed]:'']).filter(x=>x&&String(x).includes('/')).map(x=>String(x).trim().split('/').map(Number));
+  const ord=sl.some(a=>a[0]>12)?'dmy':'mdy';
+  const pd=s=>{s=String(s||'').trim();let m;if(m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))return[+m[1],+m[2],+m[3]];if(m=s.match(/^(\d{1,2})\.(\d{1,2})\.(\d{4})/))return[+m[3],+m[2],+m[1]];if(m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/))return ord==='dmy'?[+m[3],+m[2],+m[1]]:[+m[3],+m[1],+m[2]];if(m=s.match(/^(\d{1,2})-(\d{1,2})-(\d{4})/))return[+m[3],+m[2],+m[1]];return null};
+  const pt=s=>{const m=String(s||'').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp][Mm])?/);if(!m)return null;let h=+m[1];if(m[4]){const pm=/p/i.test(m[4]);if(h===12)h=pm?12:0;else if(pm)h+=12}return[h,+m[2],+(m[3]||0)]};
+  const mk=(d,t)=>d&&t?new Date(d[0],d[1]-1,d[2],t[0],t[1],t[2]).getTime():null;
+  const yr=new Date().getFullYear(),y0=new Date(yr,0,1).getTime(),NOP='(ekkert verkefni)';
+  const rows=[];let bad=0,old=0;
+  for(const r of R.slice(1)){const s=mk(pd(r[I.sd]),pt(r[I.st]));let e=I.ed>=0&&I.et>=0?mk(pd(r[I.ed]),pt(r[I.et])):null;
+    if(!e&&s&&I.dur>=0){const h=parseFloat(String(r[I.dur]||'').replace(',','.'));if(h>0)e=s+h*36e5}
+    if(!s||!e||e<=s){bad++;continue}if(s<y0){old++;continue}
+    rows.push({u:String(r[I.u]||'').trim(),em:I.em>=0?String(r[I.em]||'').trim().toLowerCase():'',p:I.p>=0?String(r[I.p]||'').trim()||NOP:NOP,t:I.t>=0?String(r[I.t]||'').trim():'',d:I.d>=0?String(r[I.d]||'').trim():'',s,e})}
+  if(!rows.length)return toast(`Engar færslur frá ${yr} fundust í skránni`+(bad?` (${bad} línur ólæsilegar)`:''),7000);
+  const nz=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ð/g,'d').replace(/þ/g,'th').replace(/æ/g,'ae').replace(/ö/g,'o').replace(/[^a-z0-9]+/g,' ').trim();
+  const uk=x=>x.em||nz(x.u),W=Object.entries(tSt.workers||{}).sort((a,b)=>(a[1].name||'').localeCompare(b[1].name||'','is')),PA=tProjAll();
+  const U=new Map(),PM=new Map();
+  for(const x of rows){const a=U.get(uk(x))||{k:uk(x),name:x.u,em:x.em,n:0,ms:0};a.n++;a.ms+=x.e-x.s;U.set(a.k,a);const b=PM.get(x.p)||{k:x.p,n:0,ms:0};b.n++;b.ms+=x.e-x.s;PM.set(x.p,b)}
+  const mapU={},mapP={};
+  for(const u of U.values()){const f=W.find(([,w])=>u.em&&(w.email||'').toLowerCase()===u.em)||W.find(([,w])=>nz(w.name)===nz(u.name))||W.find(([,w])=>{const a=nz(w.name).split(' '),b=nz(u.name).split(' ');return a.length>1&&b.length>1&&a[0]===b[0]&&a[a.length-1]===b[b.length-1]});mapU[u.k]=f?f[0]:''}
+  for(const p of PM.values()){const q=nz(p.k);const f=p.k===NOP?null:PA.find(x=>nz(x.name)===q)||PA.find(x=>q.length>3&&(nz(x.name).startsWith(q)||q.startsWith(nz(x.name))));mapP[p.k]=f?f.id:'__keep'}
+  const d=$('#dlg'),b=$('#dbox'),hh=ms=>(ms/36e5).toLocaleString('is-IS',{maximumFractionDigits:1})+' klst';
+  const stats=()=>{let n=0,ms=0;for(const x of rows)if(mapU[uk(x)]&&mapP[x.p]!==''){n++;ms+=x.e-x.s}return[n,ms]};
+  const draw=()=>{const[n,ms]=stats();b.innerHTML=`<h4>📥 Flytja inn tíma úr Clockify</h4><p style="font-size:13px">${rows.length} færslur frá ${yr} í skránni${old?` · ${old} eldri sleppt`:''}${bad?` · ${bad} ólæsilegar`:''}. Paraðu fólk og verkefni við kerfið. Færslur sem hafa áður verið fluttar inn tvöfaldast ekki.</p>
+   <div class="fl" style="margin:8px 0 4px">Fólk</div><div class="card rows" style="margin:0;max-height:32vh;overflow:auto">${[...U.values()].sort((x,y)=>y.ms-x.ms).map(u=>`<div class="row"><div class="grow"><b>${esc(u.name)}</b><small>${esc(u.em)}${u.em?' · ':''}${u.n} færslur · ${hh(u.ms)}</small></div><select data-cu="${esc(u.k)}" style="max-width:50%"><option value="">— Sleppa —</option>${W.map(([id,w])=>`<option value="${esc(id)}"${mapU[u.k]===id?' selected':''}>${esc(w.name)}</option>`).join('')}</select></div>`).join('')}</div>
+   <div class="fl" style="margin:12px 0 4px">Verkefni</div><div class="card rows" style="margin:0;max-height:32vh;overflow:auto">${[...PM.values()].sort((x,y)=>y.ms-x.ms).map(p=>`<div class="row"><div class="grow"><b>${esc(p.k)}</b><small>${p.n} færslur · ${hh(p.ms)}</small></div><select data-cp="${esc(p.k)}" style="max-width:50%"><option value="__keep"${mapP[p.k]==='__keep'?' selected':''}>Halda nafni úr Clockify</option>${PA.map(x=>`<option value="${esc(x.id)}"${mapP[p.k]===x.id?' selected':''}>${esc(x.name)}</option>`).join('')}<option value=""${mapP[p.k]===''?' selected':''}>— Sleppa —</option></select></div>`).join('')}</div>
+   ${W.length?'':'<p style="font-size:13px;color:#b45309">Engir starfsmenn eru skráðir – stofnaðu þá fyrst undir Notendur.</p>'}
+   <p style="font-size:13px;margin:10px 0 0">Flutt verður inn: <b>${n} færslur · ${hh(ms)}</b>. Þær merkjast „Clockify“ og sem samþykktar.</p>
+   <div class="dbtns"><button class="btn ghost" data-cx="0">Hætta við</button><button class="btn" data-cx="1"${n?'':' disabled'}>Flytja inn</button></div>`};
+  draw();d.classList.add('open');
+  const ok=await new Promise(done=>{b.onchange=ev=>{const s=ev.target;if(s.dataset.cu!=null)mapU[s.dataset.cu]=s.value;if(s.dataset.cp!=null)mapP[s.dataset.cp]=s.value;draw()};d.onclick=ev=>{if(ev.target===d)return done(false);const x=ev.target.closest('[data-cx]');if(x)done(x.dataset.cx==='1')}});
+  b.onchange=null;d.onclick=null;if(!ok){d.classList.remove('open');return}
+  const go=b.querySelector('[data-cx="1"]');go.disabled=true;go.textContent='Flyt inn…';
+  const hs=s=>{let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))|0;return(h>>>0).toString(36)};
+  const now=Date.now(),by=me.name||me.email,byM={};
+  for(const x of rows){const wid=mapU[uk(x)],pm=mapP[x.p];if(!wid||pm==='')continue;const w=tSt.workers[wid];
+    const pr=pm==='__keep'?{id:'clk:'+(nz(x.p).replace(/ /g,'-')||'x'),name:x.p}:PA.find(p=>p.id===pm);if(!w||!pr)continue;
+    const task=tTasks().includes(x.t)?x.t:'',note=[x.d,x.t&&!task?x.t:''].filter(Boolean).join(' · ').slice(0,500);
+    const id='clk'+hs((x.em||x.u)+'|'+x.s+'|'+x.e+'|'+x.p);
+    (byM[tMk(x.s)]=byM[tMk(x.s)]||[]).push({id,wid,wname:w.name,wco:w.company||'',pid:pr.id,pname:pr.name,task,start:x.s,end:x.e,breaks:[],note,status:'samthykkt',approvedBy:'Clockify',approvedAt:now,radius:null,startLoc:null,endLoc:null,startDist:null,endDist:null,createdAt:now,updatedAt:now,src:'clockify',by})}
+  let added=0,skip=0;
+  try{for(const[m,L]of Object.entries(byM)){let a=0,s=0;await tUpdate(`faerslur-${m}.json`,dd=>{a=0;s=0;dd.entries=dd.entries||{};for(const e of L){if(dd.entries[e.id]){s++;continue}dd.entries[e.id]=e;a++}return dd},tMonthInit);added+=a;skip+=s;go.textContent=`Flyt inn… ${added}`}}
+  catch(err){d.classList.remove('open');await tReload();return toast('Villa við innflutning: '+err.message+(added?` (${added} færslur komnar inn – keyrðu aftur, ekkert tvöfaldast)`:''),8000)}
+  d.classList.remove('open');toast(`${added} færslur fluttar inn úr Clockify`+(skip?` · ${skip} voru þegar til`:''),7000);await tReload();
 }
 async function tCsv(){
   const[a]=tRange(),now=Date.now(),L=tFilt().sort((x,y)=>x.start-y.start);
@@ -1788,7 +1842,7 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tentry]'))return tEditEntry(el.dataset.tentry);
   if(el=t.closest('[data-tworker]'))return tWorkerMenu(el.dataset.tworker);
   if(el=t.closest('[data-tproj]'))return tProjMenu(el.dataset.tproj);
-  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new')return tEditForm({},true);if(a==='csv')return tCsv();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
+  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new')return tEditForm({},true);if(a==='csv')return tCsv();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
 }));
 $('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}});
 setInterval(()=>{if(view==='timar'&&!document.hidden&&!$('#dlg').classList.contains('open'))tReload().catch(()=>{})},60000);
