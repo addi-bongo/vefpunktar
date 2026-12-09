@@ -20,6 +20,9 @@ const AREA_DIRS = AREAS.map((a) => a.dir);
 const TOKEN_RE = /^[A-Za-z0-9]{20,40}$/;
 const DEFAULT_TASKS = ["Gluggaskipti", "Smíði", "Frágangur", "Niðurrif", "Viðgerðir", "Akstur", "Annað"];
 // Staðsetning: verkstjórar hafa val sjálfgefið (nema stillt sé sérstaklega á „krafist“)
+// Skráning eftir á: leyfð fyrir alla (st.eftiraAll) eða einstaka (w.eftira = "ja" | "nei")
+const canBack = (st, w) => w.eftira === "ja" || (!!(st && st.eftiraAll) && w.eftira !== "nei");
+const backDays = (st) => Math.max(1, Math.min(62, +(st && st.eftiraDays) || 7));
 const needGps = (st, w) => w.gps === "krafist" || (!!(st && st.gpsAll) && w.gps !== "valfrjalst" && !(!w.gps && w.kind === "verkstjori"));
 const tasksOf = (st) => (Array.isArray(st && st.tasks) && st.tasks.length ? st.tasks : DEFAULT_TASKS).map((x) => String(x).slice(0, 40));
 
@@ -142,7 +145,7 @@ function pubEntry(e, now) {
     id: e.id, pid: e.pid, pname: e.pname, start: e.start, end: e.end || null,
     breaks: e.breaks || [], onBreak: !!(e.breaks || []).find((b) => !b.e),
     startDist: e.startDist ?? null, endDist: e.endDist ?? null, startLoc: !!e.startLoc, endLoc: !!e.endLoc,
-    radius: e.radius || null, note: e.note || "", status: e.status, workedMs: worked(e, now), task: e.task || "", endManual: !!e.endManual,
+    radius: e.radius || null, note: e.note || "", status: e.status, workedMs: worked(e, now), task: e.task || "", endManual: !!e.endManual, src: e.src || "",
   };
 }
 
@@ -550,7 +553,7 @@ module.exports = async function (context, req) {
       const d = new Date(now); const wd = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); const weekStart = d.getTime() - wd * 864e5;
       const weekMs = mine.filter((e) => e.start >= weekStart).reduce((s, e) => s + worked(e, now), 0);
       context.res = json(200, {
-        worker: { name: w.name, company: w.company || "", gps: needGps(st, w), area: A.key, kind: w.kind || "starfsmadur", clock: w.clock !== false },
+        worker: { name: w.name, company: w.company || "", gps: needGps(st, w), eftira: canBack(st, w), eftiraDays: backDays(st), area: A.key, kind: w.kind || "starfsmadur", clock: w.clock !== false },
         access: await accessList(w, A, projects),
         projects, tasks: tasksOf(st), open: open ? pubEntry(open, now) : null,
         recent: mine.filter((e) => e.end).slice(0, 12).map((e) => pubEntry(e, now)),
@@ -579,6 +582,38 @@ module.exports = async function (context, req) {
       };
       await updateJson(fileOf(cm, A), (d) => { d.entries = d.entries || {}; d.entries[e.id] = e; return d; }, emptyMonth);
       context.res = json(200, { ok: true, open: pubEntry(e, now) });
+      return;
+    }
+    if (action === "eftira") {
+      if (!canBack(st, w)) throw new UErr(403, "Skráning eftir á er ekki leyfð hjá þér – hafðu samband við verkstjóra");
+      const dm = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(b.date || "")), tf = /^(\d{1,2}):(\d{2})$/.exec(String(b.from || "")), tt = /^(\d{1,2}):(\d{2})$/.exec(String(b.to || ""));
+      if (!dm || !tf || !tt) throw new UErr(400, "Veldu dag, hvenær þú byrjaðir og hvenær þú hættir");
+      const start = Date.UTC(+dm[1], +dm[2] - 1, +dm[3], +tf[1], +tf[2]);
+      let end = Date.UTC(+dm[1], +dm[2] - 1, +dm[3], +tt[1], +tt[2]);
+      if (end <= start) end += 864e5; // yfir miðnætti
+      const d0 = new Date(now); d0.setUTCHours(0, 0, 0, 0);
+      if (end > now + 5 * 60000) throw new UErr(400, "Ekki er hægt að skrá tíma fram í tímann");
+      if (start < d0.getTime() - backDays(st) * 864e5) throw new UErr(400, `Aðeins er hægt að skrá allt að ${backDays(st)} daga aftur í tímann`);
+      if (end - start > 16 * 36e5) throw new UErr(400, "Skráningin má ekki vera lengri en 16 klst");
+      const brk = Math.max(0, Math.min(Math.round(+b.brk || 0), Math.floor((end - start) / 60000) - 1));
+      const projects = await projectList(st, A);
+      const p = projects.find((x) => x.id === String(b.pid || ""));
+      if (!p) throw new UErr(400, "Veldu verkefni");
+      let task = clean(b.task, 40);
+      if (task && !tasksOf(st).includes(task)) task = "";
+      const bs = brk ? Math.round(start + (end - start) / 2 - brk * 30000) : 0;
+      const e = {
+        id: uid(), wid, wname: w.name, wco: w.company || "", pid: p.id, pname: p.name, start, end,
+        startLoc: null, endLoc: null, startDist: null, endDist: null, radius: p.lat != null ? p.radius : null,
+        breaks: brk ? [{ s: bs, e: bs + brk * 60000 }] : [], note, task, status: "lokid", createdAt: now, updatedAt: now, src: "eftira",
+      };
+      await updateJson(fileOf(monthKey(start), A), (d) => {
+        d.entries = d.entries || {};
+        const clash = Object.values(d.entries).find((x) => x && x.wid === wid && !x.deleted && x.start < end && (x.end || now) > start);
+        if (clash) throw new UErr(409, "Þú ert þegar með skráningu á þessum tíma");
+        d.entries[e.id] = e; return d;
+      }, emptyMonth);
+      context.res = json(200, { ok: true, entry: pubEntry(e, now) });
       return;
     }
     if (action === "hle" || action === "ut") {
