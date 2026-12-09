@@ -1730,7 +1730,7 @@ function tSendLink(id){
   const w=tSt.workers[id];if(!w||!w.token)return;const url=tUrl(w.token);
   const nv=Object.keys(w.access||{}).length,ck=w.clock!==false;
   const what=ck&&nv?'til að stimpla þig inn og út og skoða verkin þín':ck?'fyrir tímaskráningu':'þar sem þú getur fylgst með verkinu og séð teikningar og gögn';
-  const msg=`Hæ ${w.name.split(' ')[0]}, hér er þinn tengill hjá Armaþingi ${what}:\n${url}\nOpnaðu hann í símanum og veldu „Bæta á heimaskjá“ (Add to Home Screen) svo hann sé alltaf við höndina.`;
+  const msg=`Hæ ${w.name.split(' ')[0]}, hér er þinn tengill hjá Armaþingi ${what}:\n${url}\n\nVistaðu hann sem app í símanum:\n• iPhone: opnaðu tengilinn í Safari, ýttu á Deila-táknið (ferningur með ör upp) og veldu „Bæta á heimaskjá“.\n• Android: opnaðu tengilinn í Chrome, ýttu á ⋮ efst til hægri og veldu „Bæta á heimaskjá“ eða „Setja upp forrit“.\nÞá birtist Armaþing-tákn á heimaskjánum sem þú opnar eins og hvert annað app.\n\nTengillinn er persónulegur – ekki deila honum.`;
   const L=[{label:'📋 Afrita tengil',fn:async()=>{try{await navigator.clipboard.writeText(url);toast('Tengill afritaður')}catch(e){toast(url,10000)}}},{label:'📋 Afrita skilaboð með tengli',fn:async()=>{try{await navigator.clipboard.writeText(msg);toast('Skilaboð afrituð')}catch(e){toast(url,10000)}}}];
   if(navigator.share)L.unshift({label:'📤 Deila…',fn:()=>navigator.share({title:'Tímaskráning – Armaþing',text:msg}).catch(()=>{})});
   if(w.phone)L.push({label:'💬 SMS til '+w.phone,fn:()=>{location.href=`sms:${w.phone.replace(/[^\d+]/g,'')}?&body=${encodeURIComponent(msg)}`}});
