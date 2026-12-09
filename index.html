@@ -1570,6 +1570,8 @@ $('#view').addEventListener('change',ev=>{const s=ev.target.closest('[data-tlsho
 /* ---------------- tímaskráning (stjórnendur) ---------------- */
 const TDIR='timar',tStInit=()=>({v:1,workers:{},projects:{}}),tMonthInit=()=>({v:1,entries:{}});
 let tDir=null,tSt=tStInit(),tMonths=new Map(),tTab='yfirlit',tMode='vika',tRef=Date.now(),tFw='',tFp='',tProjects=[];
+/* sérvalið tímabil (tMode 'timabil'): frá–til sem YYYY-MM-DD */
+let tFrom=new Date(Date.now()-30*864e5).toISOString().slice(0,10),tTo=new Date().toISOString().slice(0,10);
 async function tDirEnsure(){if(!tDir||tDir.name!==AR().tdir||tDir.parentReference&&gogn&&tDir.parentReference.id!==gogn.id)tDir=await ensureDir(gogn.id,AR().tdir);return tDir}
 async function tRead(name){await tDirEnsure();let it=null;try{it=await gj(`${D()}/items/${tDir.id}:/${P(name)}`)}catch(e){if(e.status===404)return null;throw e}const r=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});let d={};try{d=await r.json()}catch(e){}return{d,eTag:it.eTag}}
 async function tWrite(name,d,eTag){await tDirEnsure();return g(`${D()}/items/${tDir.id}:/${P(name)}:/content`,{method:'PUT',headers:{'Content-Type':'application/json',...(eTag?{'If-Match':eTag}:{'If-None-Match':'*'})},body:JSON.stringify(d)})}
@@ -1579,11 +1581,17 @@ const tGpsNeed=w=>w.gps==='krafist'||(!!tSt.gpsAll&&w.gps!=='valfrjalst'&&!(!w.g
 const tTasks=()=>Array.isArray(tSt.tasks)&&tSt.tasks.length?tSt.tasks:T_DEF_TASKS;
 const tMk=t=>new Date(t).toISOString().slice(0,7);
 const tDay=t=>{const d=new Date(t);d.setHours(0,0,0,0);return d.getTime()};
-function tRange(){if(tMode==='vika'){const s=tDay(tRef)-((new Date(tRef).getDay()+6)%7)*864e5;return[s,s+7*864e5]}const d=new Date(tRef);return[new Date(d.getFullYear(),d.getMonth(),1).getTime(),new Date(d.getFullYear(),d.getMonth()+1,1).getTime()]}
+function tRange(){if(tMode==='vika'){const s=tDay(tRef)-((new Date(tRef).getDay()+6)%7)*864e5;return[s,s+7*864e5]}const d=new Date(tRef);
+  if(tMode==='man3')return[new Date(d.getFullYear(),d.getMonth()-2,1).getTime(),new Date(d.getFullYear(),d.getMonth()+1,1).getTime()];
+  if(tMode==='ar')return[new Date(d.getFullYear(),0,1).getTime(),new Date(d.getFullYear()+1,0,1).getTime()];
+  if(tMode==='timabil'){const p=s=>{const[y,m,x]=String(s).split('-').map(Number);return new Date(y,m-1,x).getTime()};let a=p(tFrom),b=p(tTo);if(!(a>0))a=tDay(Date.now());if(!(b>=a))b=a;return[a,b+864e5]}
+  return[new Date(d.getFullYear(),d.getMonth(),1).getTime(),new Date(d.getFullYear(),d.getMonth()+1,1).getTime()]}
+function tMonthsIn(a,b){const L=[];const x=new Date(a);x.setDate(1);x.setHours(12);for(let i=0;i<60&&x.getTime()<b;i++){L.push(tMk(x.getTime()));x.setMonth(x.getMonth()+1)}return L}
+function tRangeLbl(a,b){const A=new Date(a),B=new Date(b-1);if(tMode==='vika')return`Vika ${isoWeek(a)} · ${tDM(a)} – ${tDM(b-1)}`;if(tMode==='ar')return`Árið ${A.getFullYear()}`;if(tMode==='man3')return`${tML[A.getMonth()]} – ${tML[B.getMonth()]} ${B.getFullYear()}`;if(tMode==='timabil')return`${tDM(a)}${A.getFullYear()!==B.getFullYear()?' '+A.getFullYear():''} – ${tDM(b-1)} ${B.getFullYear()}`;return`${tML[A.getMonth()]} ${A.getFullYear()}`}
 function isoWeek(t){const d=new Date(t);d.setHours(0,0,0,0);d.setDate(d.getDate()+3-(d.getDay()+6)%7);const w1=new Date(d.getFullYear(),0,4);return 1+Math.round(((d-w1)/864e5-3+(w1.getDay()+6)%7)/7)}
 async function tLoad(){
   const st=await tRead('stillingar.json');tSt={...tStInit(),...(st?st.d:{})};tSt.workers=tSt.workers||{};tSt.projects=tSt.projects||{};
-  const[a,b]=tRange(),ms=new Set([tMk(a),tMk(b-1),tMk(Date.now())]);const pm=new Date();pm.setUTCDate(1);pm.setUTCMonth(pm.getUTCMonth()-1);ms.add(tMk(pm.getTime()));
+  const[a,b]=tRange(),ms=new Set([...tMonthsIn(a,b),tMk(Date.now())]);const pm=new Date();pm.setUTCDate(1);pm.setUTCMonth(pm.getUTCMonth()-1);ms.add(tMk(pm.getTime()));
   await Promise.all([...ms].map(async m=>{const f=await tRead(`faerslur-${m}.json`);tMonths.set(m,(f&&f.d&&f.d.entries)||{})}));
   try{tProjects=(await children(rootItem.id)).filter(i=>i.folder&&!hidden(i)&&allowedP(i.id)).sort((x,y)=>x.name.localeCompare(y.name,'is'))}catch(e){if(e instanceof AuthErr)throw e}
 }
@@ -1620,9 +1628,9 @@ function tRow(e,now){const br=tBreak(e,now),w=tWorked(e,now);
 function tYfirlitHTML(){
   const[a,b]=tRange(),now=Date.now(),W=tSt.workers,all=tAll();
   const open=all.filter(e=>!e.end).sort((x,y)=>x.start-y.start),L=tFilt().sort((x,y)=>y.start-x.start);
-  const lbl=tMode==='vika'?`Vika ${isoWeek(a)} · ${tDM(a)} – ${tDM(b-1)}`:`${tML[new Date(a).getMonth()]} ${new Date(a).getFullYear()}`;
+  const lbl=tRangeLbl(a,b);
   let h=`<div class="tbar"><button class="btn ghost" data-tnav="-1">‹</button><b style="flex:1;text-align:center">${esc(lbl)}</b><button class="btn ghost" data-tnav="1">›</button></div>
-  <div class="tbar"><select data-tsel="mode"><option value="vika"${tMode==='vika'?' selected':''}>Vika</option><option value="manudur"${tMode!=='vika'?' selected':''}>Mánuður</option></select>
+  <div class="tbar"><select data-tsel="mode">${[['vika','Vika'],['manudur','Mánuður'],['man3','3 mánuðir'],['ar','Ár'],['timabil','Velja tímabil…']].map(([v,l])=>`<option value="${v}"${(tMode===v||(v==='manudur'&&!['vika','man3','ar','timabil'].includes(tMode)))?' selected':''}>${l}</option>`).join('')}</select>${tMode==='timabil'?`<input type="date" data-tsel="from" value="${esc(tFrom)}" aria-label="Frá" style="max-width:150px"><input type="date" data-tsel="to" value="${esc(tTo)}" aria-label="Til" style="max-width:150px">`:''}
   <select data-tsel="w"><option value="">Allir starfsmenn</option>${Object.entries(W).filter(([,w])=>!w.deleted).sort((x,y)=>x[1].name.localeCompare(y[1].name,'is')).map(([id,w])=>`<option value="${esc(id)}"${tFw===id?' selected':''}>${esc(w.name)}</option>`).join('')}</select>
   <select data-tsel="p"><option value="">Öll verkefni</option>${tProjAll().map(p=>`<option value="${esc(p.id)}"${tFp===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`;
   if(open.length)h+=`<h3>Í vinnu núna (${open.length})</h3><div class="card rows">${open.map(e=>tRow(e,now)).join('')}</div>`;
@@ -1740,14 +1748,14 @@ async function tClockify(){
   d.classList.remove('open');toast(`${added} færslur fluttar inn úr Clockify`+(skip?` · ${skip} voru þegar til`:''),7000);await tReload();
 }
 async function tCsv(){
-  const[a]=tRange(),now=Date.now(),L=tFilt().sort((x,y)=>x.start-y.start);
+  const[a,b]=tRange(),now=Date.now(),L=tFilt().sort((x,y)=>x.start-y.start);
   if(!L.length)return toast('Engar skráningar á tímabilinu');
   const q=s=>{s=String(s??'');return/[;"\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s};
   const wh=(d,r,l)=>!l?'engin':d==null?'skráð':d<=(r||200)?'á verkstað':`utan svæðis (${d} m)`;
   const rows=[['Dagsetning','Starfsmaður','Fyrirtæki','Verkefni','Verkþáttur','Inn','Út','Hlé (mín)','Unnið (klst)','Staðsetning inn','Staðsetning út','Staða','Samþykkt af','Athugasemd']];
   for(const e of L)rows.push([tDate(e.start),e.wname,e.wco||'',e.pname,e.task||'',tHM(e.start),e.end?tHM(e.end):'',Math.round(tBreak(e,now)/60000),tH(tWorked(e,now)),wh(e.startDist,e.radius,e.startLoc),e.end?wh(e.endDist,e.radius,e.endLoc):'',e.status==='samthykkt'?'Samþykkt':e.end?'Óyfirfarið':'Opin',e.approvedBy||'',e.note||'']);
   const blob=new Blob(['\ufeff'+rows.map(r=>r.map(q).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'});
-  const name=`Tímar ${tMode==='vika'?`vika ${isoWeek(a)} ${new Date(a).getFullYear()}`:tMk(a+864e5)}${tFw&&tSt.workers[tFw]?' '+tSt.workers[tFw].name:''}.csv`;
+  const name=`Tímar ${tMode==='vika'?`vika ${isoWeek(a)} ${new Date(a).getFullYear()}`:tMode==='manudur'?tMk(a+864e5):tRangeLbl(a,b)}${tFw&&tSt.workers[tFw]?' '+tSt.workers[tFw].name:''}.csv`;
   const el=document.createElement('a');el.href=URL.createObjectURL(blob);el.download=name;document.body.appendChild(el);el.click();el.remove();toast('Skráin '+name+' var sótt');
 }
 const tUrl=t=>location.origin+'/t/'+t;
@@ -1834,7 +1842,7 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(view!=='timar')return;const t=ev.target;let el;
   if(t.closest('a'))return;
   if(el=t.closest('[data-tt]')){tTab=el.dataset.tt;return renderTimar()}
-  if(el=t.closest('[data-tnav]')){const d=+el.dataset.tnav;if(tMode==='vika')tRef+=d*7*864e5;else{const x=new Date(tRef);x.setDate(1);x.setMonth(x.getMonth()+d);tRef=x.getTime()}return tReload()}
+  if(el=t.closest('[data-tnav]')){const d=+el.dataset.tnav;if(tMode==='vika')tRef+=d*7*864e5;else if(tMode==='timabil'){const[a,b]=tRange(),n=Math.round((b-a)/864e5),sh=(s,k)=>{const[y,m,x]=s.split('-').map(Number);const q=new Date(y,m-1,x+k,12);return q.toISOString().slice(0,10)};tFrom=sh(tFrom,d*n);tTo=sh(tTo,d*n)}else{const x=new Date(tRef);x.setDate(1);x.setMonth(x.getMonth()+d*(tMode==='man3'?3:tMode==='ar'?12:1));tRef=x.getTime()}return tReload()}
   if(el=t.closest('[data-tsel-w]')){tFw=el.dataset.tselW;return renderTimar()}
   if(el=t.closest('[data-tsel-p]')){tFp=el.dataset.tselP;return renderTimar()}
   if(el=t.closest('[data-tasks]'))return tEditTasks();
@@ -1844,7 +1852,7 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tproj]'))return tProjMenu(el.dataset.tproj);
   if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new')return tEditForm({},true);if(a==='csv')return tCsv();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
 }));
-$('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}});
+$('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='from'||k==='to'){if(s.value){if(k==='from')tFrom=s.value;else tTo=s.value;if(tTo<tFrom){if(k==='from')tTo=tFrom;else tFrom=tTo}safe(tReload)()}}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}});
 setInterval(()=>{if(view==='timar'&&!document.hidden&&!$('#dlg').classList.contains('open'))tReload().catch(()=>{})},60000);
 
 /* ---------------- kvörðun og mál glugga ---------------- */
