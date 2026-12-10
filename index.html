@@ -1643,7 +1643,7 @@ function tYfirlitHTML(){
   if(L.length)h+=`<div class="card"><table class="mtab" style="margin:0"><tr><th>Starfsmaður</th><th>Klst</th><th>Skrán.</th><th>Óyfirfarið</th></tr>${Object.entries(per).sort((x,y)=>x[1].n.localeCompare(y[1].n,'is')).map(([k,p])=>`<tr data-tsel-w="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td>${p.c}</td><td>${p.pend||''}</td></tr>`).join('')}</table></div>`;
   if(L.length){const pp={};for(const e of L){const k=e.pid;pp[k]=pp[k]||{n:e.pname,ms:0,c:0,t:{}};const w=tWorked(e,now);pp[k].ms+=w;pp[k].c++;const tk=e.task||'Óflokkað';pp[k].t[tk]=(pp[k].t[tk]||0)+w}
     h+=`<h3>Eftir verkefnum</h3><div class="card"><table class="mtab" style="margin:0"><tr><th>Verkefni</th><th>Klst</th><th>Verkþættir</th></tr>${Object.entries(pp).sort((x,y)=>y[1].ms-x[1].ms).map(([k,p])=>`<tr data-tsel-p="${esc(k)}" style="cursor:pointer"><td>${esc(p.n)}</td><td><b>${tH(p.ms)}</b></td><td style="font-size:12px;color:var(--mut)">${Object.entries(p.t).sort((x,y)=>y[1]-x[1]).map(([t,ms])=>`${esc(t)} ${tH(ms)}`).join(' · ')}</td></tr>`).join('')}</table></div>`}
-  h+=`<div class="tbar"><button class="btn ghost" data-tact="new">＋ Skrá tíma</button><button class="btn ghost" data-tact="csv">⬇ Excel (CSV)</button>${role==='admin'?'<button class="btn ghost" data-tact="clk">📥 Úr Clockify</button>':''}${pend?`<button class="btn" data-tact="appall">✓ Samþykkja (${pend})</button>`:''}</div>`;
+  h+=`<div class="tbar"><button class="btn ghost" data-tact="new">＋ Skrá tíma</button><button class="btn ghost" data-tact="dsk">📄 Dagskýrslur</button><button class="btn ghost" data-tact="csv">⬇ Excel (CSV)</button>${role==='admin'?'<button class="btn ghost" data-tact="clk">📥 Úr Clockify</button>':''}${pend?`<button class="btn" data-tact="appall">✓ Samþykkja (${pend})</button>`:''}</div>`;
   const days={};for(const e of L){const k=tDay(e.start);(days[k]=days[k]||[]).push(e)}
   h+=Object.keys(days).sort((x,y)=>y-x).map(k=>`<h3>${esc(tD(+k))} · ${tH(days[k].reduce((s,e)=>s+tWorked(e,now),0))} klst</h3><div class="card rows">${days[k].map(e=>tRow(e,now)).join('')}</div>`).join('')||`<div class="empty"><b>Engar skráningar á tímabilinu</b>${Object.keys(W).length?'':'Byrjaðu á að bæta við starfsmönnum í flipanum „Starfsmenn“ og senda þeim tengil.'}</div>`;
   return h;
@@ -1750,6 +1750,122 @@ async function tClockify(){
   catch(err){d.classList.remove('open');await tReload();return toast('Villa við innflutning: '+err.message+(added?` (${added} færslur komnar inn – keyrðu aftur, ekkert tvöfaldast)`:''),8000)}
   d.classList.remove('open');toast(`${added} færslur fluttar inn úr Clockify`+(skip?` · ${skip} voru þegar til`:''),7000);await tReload();
 }
+/* ---- Dagskýrsla (Excel) – smíðuð beint í vafranum, án viðbóta ---- */
+const XL={
+  crcT:null,
+  crc(u){let T=XL.crcT;if(!T){T=XL.crcT=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;T[n]=c>>>0}}let c=0xFFFFFFFF;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0},
+  zip(files){const te=new TextEncoder(),parts=[],cen=[];let off=0;
+    const u16=n=>[n&255,(n>>>8)&255],u32=n=>[n&255,(n>>>8)&255,(n>>>16)&255,(n>>>24)&255];
+    for(const[name,data0]of files){const data=typeof data0==='string'?te.encode(data0):data0,nm=te.encode(name),crc=XL.crc(data);
+      const lh=new Uint8Array([...u32(0x04034b50),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0)]);
+      parts.push(lh,nm,data);
+      cen.push(new Uint8Array([...u32(0x02014b50),...u16(20),...u16(20),...u16(0x0800),...u16(0),...u16(0),...u16(0x21),...u32(crc),...u32(data.length),...u32(data.length),...u16(nm.length),...u16(0),...u16(0),...u16(0),...u16(0),...u32(0),...u32(off)]),nm);
+      off+=lh.length+nm.length+data.length}
+    const cs=cen.reduce((s,a)=>s+a.length,0),end=new Uint8Array([...u32(0x06054b50),0,0,0,0,...u16(files.length),...u16(files.length),...u32(cs),...u32(off),0,0]);
+    const all=[...parts,...cen,end],out=new Uint8Array(all.reduce((s,a)=>s+a.length,0));let p=0;for(const a of all){out.set(a,p);p+=a.length}return out},
+  x(s){return String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'')},
+  col(c){let s='';c++;while(c){const m=(c-1)%26;s=String.fromCharCode(65+m)+s;c=Math.floor((c-1)/26)}return s},
+  serial(t){const d=new Date(t);return(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(1899,11,30))/864e5},
+  /* rows: [{r,h,cells:[{c,v,s,f,t}]}] */
+  sheetXML({rows,cols,merges=[],pane=0,drawing=false,printTitle=0,land=false}){
+    const C=cols.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('');
+    const R=rows.map(r=>`<row r="${r.r}"${r.h?` ht="${r.h}" customHeight="1"`:''}>${(r.cells||[]).map(c=>{const ref=XL.col(c.c)+r.r,st=c.s?` s="${c.s}"`:'';
+      if(c.f)return`<c r="${ref}"${st}><f>${XL.x(c.f)}</f></c>`;
+      if(c.v==null||c.v==='')return`<c r="${ref}"${st}/>`;
+      if(typeof c.v==='number')return`<c r="${ref}"${st}><v>${c.v}</v></c>`;
+      return`<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${XL.x(c.v)}</t></is></c>`}).join('')}</row>`).join('');
+    return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0">${pane?`<pane ySplit="${pane}" topLeftCell="A${pane+1}" activePane="bottomLeft" state="frozen"/>`:''}</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols>${C}</cols><sheetData>${R}</sheetData>${merges.length?`<mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells>`:''}<pageMargins left="0.5" right="0.5" top="0.6" bottom="0.7" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="${land?'landscape':'portrait'}" fitToWidth="1" fitToHeight="0"/><headerFooter><oddFooter>&amp;L&amp;8Armaþing ehf&amp;R&amp;8Síða &amp;P af &amp;N</oddFooter></headerFooter>${drawing?'<drawing r:id="rId1"/>':''}</worksheet>`},
+  styles(){
+    const B='1A4FA0';
+    const fonts=[`<font><sz val="10"/><name val="Arial"/></font>`,`<font><b/><sz val="22"/><color rgb="FF${B}"/><name val="Arial"/></font>`,`<font><sz val="9"/><color rgb="FF6B7280"/><name val="Arial"/></font>`,`<font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>`,`<font><b/><sz val="10"/><color rgb="FF111827"/><name val="Arial"/></font>`,`<font><b/><sz val="16"/><color rgb="FF111827"/><name val="Arial"/></font>`,`<font><sz val="9"/><color rgb="FF374151"/><name val="Arial"/></font>`,`<font><b/><sz val="9"/><color rgb="FF${B}"/><name val="Arial"/></font>`];
+    const fills=[`<fill><patternFill patternType="none"/></fill>`,`<fill><patternFill patternType="gray125"/></fill>`,`<fill><patternFill patternType="solid"><fgColor rgb="FF${B}"/></patternFill></fill>`,`<fill><patternFill patternType="solid"><fgColor rgb="FFF2F6FC"/></patternFill></fill>`,`<fill><patternFill patternType="solid"><fgColor rgb="FFE3EBF8"/></patternFill></fill>`];
+    const g='D1D9E6',borders=[`<border><left/><right/><top/><bottom/><diagonal/></border>`,`<border><left style="thin"><color rgb="FF${g}"/></left><right style="thin"><color rgb="FF${g}"/></right><top style="thin"><color rgb="FF${g}"/></top><bottom style="thin"><color rgb="FF${g}"/></bottom><diagonal/></border>`,`<border><left/><right/><top/><bottom style="thin"><color rgb="FF${B}"/></bottom><diagonal/></border>`,`<border><left/><right/><top/><bottom style="medium"><color rgb="FF${B}"/></bottom><diagonal/></border>`,`<border><left style="thin"><color rgb="FF${g}"/></left><right style="thin"><color rgb="FF${g}"/></right><top style="medium"><color rgb="FF${B}"/></top><bottom style="medium"><color rgb="FF${B}"/></bottom><diagonal/></border>`,`<border><left/><right/><top/><bottom style="thin"><color rgb="FF111827"/></bottom><diagonal/></border>`];
+    /* [numFmt,font,fill,border,align] */
+    const X=[[0,0,0,0,''],[0,1,0,0,'v="center"'],[0,2,0,0,'v="center"'],[0,3,2,0,'v="center" i="1"'],[0,4,0,2,'v="center" w="1"'],[0,3,2,1,'h="center" v="center" w="1"'],
+      [164,0,0,1,'h="left" v="top"'],[0,0,0,1,'v="top" w="1"'],[1,0,0,1,'h="center" v="top"'],[2,0,0,1,'h="right" v="top"'],[0,4,4,4,'h="right" v="center"'],[2,4,4,4,'h="right" v="center"'],[0,2,0,0,'v="top" w="1"'],[0,6,0,1,'h="center" v="top"'],
+      [164,0,3,1,'h="left" v="top"'],[0,0,3,1,'v="top" w="1"'],[1,0,3,1,'h="center" v="top"'],[2,0,3,1,'h="right" v="top"'],[0,6,3,1,'h="center" v="top"'],
+      [0,0,0,5,''],[0,5,0,0,'h="right" v="center"'],[0,2,0,0,'h="right" v="center"'],[0,0,0,3,''],[0,4,4,4,'h="center" v="center"'],[0,7,0,0,'v="center"'],[0,6,0,0,'v="top" w="1"'],[1,4,4,4,'h="center" v="center"'],[0,6,3,1,'v="top" w="1"']];
+    const xf=X.map(([n,f,fi,b,a])=>`<xf numFmtId="${n}" fontId="${f}" fillId="${fi}" borderId="${b}"${n?' applyNumberFormat="1"':''} applyFont="1" applyFill="1" applyBorder="1"${a?` applyAlignment="1"><alignment ${a.replace(/\bh=/,'horizontal=').replace(/\bv=/,'vertical=').replace(/\bw="1"/,'wrapText="1"').replace(/\bi="1"/,'indent="1"')}/></xf>`:'/>'}`).join('');
+    return`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="d\\.m\\.yyyy"/></numFmts><fonts count="${fonts.length}">${fonts.join('')}</fonts><fills count="${fills.length}">${fills.join('')}</fills><borders count="${borders.length}">${borders.join('')}</borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="${X.length}">${xf}</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`},
+  book({sheets,logo}){/* sheets: [{name,xml,printTitles}] */
+    const f=[];const ct=[`<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>`,`<Default Extension="xml" ContentType="application/xml"/>`,`<Default Extension="png" ContentType="image/png"/>`,`<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>`,`<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>`];
+    sheets.forEach((s,i)=>ct.push(`<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`));
+    if(logo)ct.push(`<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`);
+    f.push(['[Content_Types].xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">${ct.join('')}</Types>`]);
+    f.push(['_rels/.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`]);
+    const dn=sheets.map((s,i)=>s.printTitles?`<definedName name="_xlnm.Print_Titles" localSheetId="${i}">'${s.name.replace(/'/g,"''")}'!$${s.printTitles}:$${s.printTitles}</definedName>`:'').join('');
+    f.push(['xl/workbook.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets>${sheets.map((s,i)=>`<sheet name="${XL.x(s.name)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets>${dn?`<definedNames>${dn}</definedNames>`:''}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>`]);
+    f.push(['xl/_rels/workbook.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${sheets.map((s,i)=>`<Relationship Id="rId${i+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length+1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`]);
+    f.push(['xl/styles.xml',XL.styles()]);
+    sheets.forEach((s,i)=>f.push([`xl/worksheets/sheet${i+1}.xml`,s.xml]));
+    if(logo){const E=9525,w=logo.w*E,h=logo.h*E;
+      f.push(['xl/worksheets/_rels/sheet1.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/></Relationships>`]);
+      f.push(['xl/drawings/drawing1.xml',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>${4*E}</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>${4*E}</xdr:rowOff></xdr:from><xdr:ext cx="${w}" cy="${h}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Armaþing"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${w}" cy="${h}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>`]);
+      f.push(['xl/drawings/_rels/drawing1.xml.rels',`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="../media/image1.png"/></Relationships>`]);
+      f.push(['xl/media/image1.png',logo.data])}
+    return XL.zip(f)},
+};
+/* d: {proj,cust,area,range:[a,b],rangeLbl,entries,detail,now} */
+function xlDagskyrsla(d){
+  const DS=['sunnudagur','mánudagur','þriðjudagur','miðvikudagur','fimmtudagur','föstudagur','laugardagur'];
+  const br=e=>(e.breaks||[]).reduce((s,b)=>s+((b.e||e.end)-b.s),0),wk=e=>Math.max(0,e.end-e.start-br(e))/36e5;
+  const days=new Map();for(const e of d.entries){const k=new Date(e.start);k.setHours(0,0,0,0);const t=k.getTime();(days.get(t)||days.set(t,[]).get(t)).push(e)}
+  const D=[...days.entries()].sort((x,y)=>x[0]-y[0]).map(([t,L])=>{const men=new Set(L.map(e=>e.wid||e.wname)).size,h=L.reduce((s,e)=>s+wk(e),0);
+    const notes=[...new Set(L.map(e=>String(e.note||'').trim()).filter(Boolean))],tasks=[...new Set(L.map(e=>String(e.task||'').trim()).filter(Boolean))];
+    return{t,men,per:men?h/men:0,h,desc:(notes.length?notes:tasks).join(' · ')}});
+  const names=[...new Set(d.entries.map(e=>e.wname).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'is'));
+  const fd=t=>{const x=new Date(t);return`${x.getDate()}.${x.getMonth()+1}.${x.getFullYear()}`};
+  const rows=[],M=[];const R=(r,cells,h)=>rows.push({r,cells,h});
+  R(1,[{c:1,v:'ARMAÞING',s:1},{c:3,v:'DAGSKÝRSLA',s:20}],30);M.push('D1:F1');
+  R(2,[{c:1,v:d.area==='bygg'?'B Y G G I N G A F É L A G':'V E R K T A K A R',s:24},{c:3,v:'Tímaseðill · '+d.rangeLbl,s:21}],16);M.push('D2:F2');
+  R(3,[{c:1,v:'Armaþing ehf · Kaplahraun 18 · 220 Hafnarfirði',s:2}],14);
+  R(4,[0,1,2,3,4,5].map(c=>({c,s:22})),8);
+  R(6,[{c:0,v:'Verk',s:3},{c:1,v:d.proj,s:4},{c:2,s:4},{c:3,v:'Tímabil',s:3},{c:4,v:d.rangeLbl,s:4},{c:5,s:4}],20);M.push('B6:C6','E6:F6');
+  R(7,[{c:0,v:'Unnið fyrir',s:3},{c:1,v:d.cust||'',s:4},{c:2,s:4},{c:3,v:'Útbúið',s:3},{c:4,v:fd(d.now),s:4},{c:5,s:4}],20);M.push('B7:C7','E7:F7');
+  R(8,[{c:0,v:'Starfsmenn',s:3},{c:1,v:names.join(', '),s:4},{c:2,s:4},{c:3,s:4},{c:4,s:4},{c:5,s:4}],Math.max(20,15*Math.ceil(names.join(', ').length/95)));M.push('B8:F8');
+  const H0=10;R(H0,['Dags.','Dagur','Lýsing / athugasemdir','Mannafjöldi','Tímar á mann','Heild tímar'].map((v,c)=>({c,v,s:5})),30);
+  let r=H0;D.forEach((x,i)=>{r++;const z=i%2?13:0;const lines=Math.max(1,Math.ceil((x.desc.length||1)/62));
+    R(r,[{c:0,v:XL.serial(x.t),s:6+(z?8:0)},{c:1,v:DS[new Date(x.t).getDay()].slice(0,3)+'.',s:z?18:13},{c:2,v:x.desc,s:z?15:7},{c:3,v:x.men,s:z?16:8},{c:4,v:x.per,s:z?17:9},{c:5,f:`D${r}*E${r}`,s:z?17:9}],Math.min(120,15*lines+3))});
+  const first=H0+1,last=Math.max(r,H0+1);r++;
+  R(r,[{c:0,v:'Samtals',s:10},{c:1,v:`${D.length} ${D.length===1?'dagur':'dagar'}`,s:10},{c:2,s:10},{c:3,f:`SUM(D${first}:D${last})`,s:26},{c:4,s:10},{c:5,f:`SUM(F${first}:F${last})`,s:11}],22);M.push(`B${r}:C${r}`);
+  const tot=r;r+=3;
+  R(r,[{c:0,v:'Samþykkt f.h. verkkaupa',s:2},{c:1,s:19},{c:2,s:19},{c:3,v:'Dags.',s:21},{c:4,s:19},{c:5,s:19}],24);M.push(`A${r}:A${r}`);
+  r+=2;R(r,[{c:0,v:'Tímar á mann = samanlagðir tímar dagsins deilt með fjölda starfsmanna. Heild tímar = mannafjöldi × tímar á mann. Útbúið úr tímaskráningu Armaþings.',s:12}],28);M.push(`A${r}:F${r}`);
+  const sheets=[{name:'Dagskýrsla',printTitles:H0,xml:XL.sheetXML({rows,cols:[11,7,52,11,11,11],merges:M,pane:H0,drawing:!!d.logo})}];
+  if(d.detail){const tm=t=>{const x=new Date(t);return String(x.getHours()).padStart(2,'0')+':'+String(x.getMinutes()).padStart(2,'0')};
+    const L=[...d.entries].sort((a,b)=>a.start-b.start||String(a.wname).localeCompare(String(b.wname),'is'));const rr=[];let k=1;
+    rr.push({r:k,cells:[{c:0,v:'Sundurliðun – '+d.proj+' · '+d.rangeLbl,s:24}],h:20});k+=2;
+    rr.push({r:k,cells:['Dags.','Starfsmaður','Inn','Út','Hlé (mín)','Unnið (klst)','Verkþáttur','Athugasemd'].map((v,c)=>({c,v,s:5})),h:28});const h0=k;
+    L.forEach((e,i)=>{k++;const z=i%2;rr.push({r:k,cells:[{c:0,v:XL.serial(e.start),s:z?14:6},{c:1,v:e.wname,s:z?27:25},{c:2,v:tm(e.start),s:z?18:13},{c:3,v:tm(e.end),s:z?18:13},{c:4,v:Math.round(br(e)/60000),s:z?16:8},{c:5,v:Math.round(wk(e)*100)/100,s:z?17:9},{c:6,v:e.task||'',s:z?27:25},{c:7,v:e.note||'',s:z?15:7}]})});
+    k++;rr.push({r:k,cells:[{c:0,v:'Samtals',s:10},{c:1,v:`${L.length} skráningar`,s:10},{c:2,s:10},{c:3,s:10},{c:4,s:10},{c:5,f:`SUM(F${h0+1}:F${k-1})`,s:11},{c:6,s:10},{c:7,s:10}],h:22});
+    sheets.push({name:'Sundurliðun',printTitles:h0,xml:XL.sheetXML({rows:rr,cols:[11,22,8,8,9,11,16,40],merges:[`A1:H1`],pane:h0,land:true})})}
+  return XL.book({sheets,logo:d.logo})}
+async function tDagskyrsla(){
+  const[a,b]=tRange(),L0=tAll().filter(e=>e.end&&e.start>=a&&e.start<b);
+  if(!L0.length)return toast('Engar skráningar á tímabilinu');
+  const P=new Map();for(const e of L0){const o=P.get(e.pid)||{pid:e.pid,name:e.pname||'Verk',n:0};o.n++;P.set(e.pid,o)}
+  const PL=[...P.values()].sort((x,y)=>x.name.localeCompare(y.name,'is'));
+  const d=$('#dlg'),bx=$('#dbox');let pid=P.has(tFp)?tFp:PL[0].pid;
+  const ck=k=>{try{return JSON.parse(localStorage.getItem('vp_dsk_cust')||'{}')[k]||''}catch(e){return''}};
+  bx.innerHTML=`<h4>📄 Dagskýrslur</h4><p style="font-size:13px">Tímabil: <b>${esc(tRangeLbl(a,b))}</b> – breyttu tímabilinu efst ef þarf. Tímar hvers dags eru lagðir saman og deilt á mannskapinn, ein lína á dag.</p>
+   <label class="fl">Verk<select id="dkP" style="display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fafbfc">${PL.map(p=>`<option value="${esc(p.pid)}"${p.pid===pid?' selected':''}>${esc(p.name)} (${p.n} skráningar)</option>`).join('')}</select></label>
+   <label class="fl">Unnið fyrir<input id="dkC" value="${esc(ck(pid))}" placeholder="t.d. Húsfélagið …"></label>
+   <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0"><input type="checkbox" id="dkS"> Aðeins samþykktir tímar</label>
+   <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin:4px 0 8px"><input type="checkbox" id="dkD" checked> Sundurliðun á hvern starfsmann (blað 2)</label>
+   <div class="dbtns"><button class="btn ghost" data-dk="0">Hætta við</button><button class="btn" data-dk="1">⬇ Sækja Excel</button></div>`;
+  d.classList.add('open');
+  $('#dkP').onchange=e=>{$('#dkC').value=ck(e.target.value)};
+  const ok=await new Promise(done=>{d.onclick=ev=>{if(ev.target===d)return done(false);const x=ev.target.closest('[data-dk]');if(x)done(x.dataset.dk==='1')}});
+  d.onclick=null;if(!ok){d.classList.remove('open');return}
+  pid=$('#dkP').value;const cust=$('#dkC').value.trim(),only=$('#dkS').checked,detail=$('#dkD').checked;d.classList.remove('open');
+  try{const m=JSON.parse(localStorage.getItem('vp_dsk_cust')||'{}');m[pid]=cust;localStorage.setItem('vp_dsk_cust',JSON.stringify(m))}catch(e){}
+  const E=L0.filter(e=>e.pid===pid&&(!only||e.status==='samthykkt'));if(!E.length)return toast('Engar samþykktar skráningar á þessu verki á tímabilinu');
+  let logo=null;try{const r=await fetch('/icon-192.png');if(r.ok)logo={data:new Uint8Array(await r.arrayBuffer()),w:62,h:62}}catch(e){}
+  const pname=P.get(pid).name,lbl=tRangeLbl(a,b);
+  const bytes=xlDagskyrsla({proj:pname,cust,area:area==='verktakar'?'verktakar':'bygg',rangeLbl:lbl,entries:E,detail,now:Date.now(),logo});
+  const name=`Dagskýrsla ${pname} ${lbl}.xlsx`.replace(/[\\/:*?"<>|]/g,'-');
+  const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));el.download=name;document.body.appendChild(el);el.click();el.remove();toast('Skráin '+name+' var sótt');
+}
 async function tCsv(){
   const[a,b]=tRange(),now=Date.now(),L=tFilt().sort((x,y)=>x.start-y.start);
   if(!L.length)return toast('Engar skráningar á tímabilinu');
@@ -1855,7 +1971,7 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tentry]'))return tEditEntry(el.dataset.tentry);
   if(el=t.closest('[data-tworker]'))return tWorkerMenu(el.dataset.tworker);
   if(el=t.closest('[data-tproj]'))return tProjMenu(el.dataset.tproj);
-  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new')return tEditForm({},true);if(a==='csv')return tCsv();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
+  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new')return tEditForm({},true);if(a==='csv')return tCsv();if(a==='dsk')return tDagskyrsla();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
 }));
 $('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='from'||k==='to'){if(s.value){if(k==='from')tFrom=s.value;else tTo=s.value;if(tTo<tFrom){if(k==='from')tTo=tFrom;else tFrom=tTo}safe(tReload)()}}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}});
 setInterval(()=>{if(view==='timar'&&!document.hidden&&!$('#dlg').classList.contains('open'))tReload().catch(()=>{})},60000);
