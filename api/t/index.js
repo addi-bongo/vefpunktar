@@ -176,7 +176,7 @@ function gatSum(l) {
   return { id: l.id, name: l.name || "", fag: l.fag || "", total: items.length, done: items.filter((i) => r[i.id] && r[i.id].s).length, nok: items.filter((i) => r[i.id] && r[i.id].s === "nok").length, signed: l.signed || null, at: l.createdAt || 0 };
 }
 const REV = (i) => (i < 26 ? String.fromCharCode(65 + i) : "R" + (i + 1));
-const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir"];
+const HIDE_DIRS = ["Myndir punkta", "Dagbók myndir", "Myndir"];
 const PHOTO_DIR = "Myndir punkta";
 const isDraw = (n) => /\.(png|jpe?g|webp|gif|pdf)$/i.test(n || "");
 const accOf = (w) => (w.access && typeof w.access === "object" ? w.access : {});
@@ -480,10 +480,11 @@ async function verk(context, req, action, q, A, st, w, now) {
     const buf = Buffer.from(m[2], "base64");
     if (buf.length > 12 * 1024 * 1024) throw new UErr(413, "Myndin er of stór");
     let dir = null;
-    const dr = await g(`${drive()}/items/${encodeURIComponent(pid)}:/${encodeURIComponent(PHOTO_DIR)}?$select=id`);
+    const PD = A && A.key === "verktakar" ? "Myndir" : PHOTO_DIR; // Verktakar: myndir í „Myndir“ í rót verksins
+    const dr = await g(`${drive()}/items/${encodeURIComponent(pid)}:/${encodeURIComponent(PD)}?$select=id`);
     if (dr.ok) dir = await dr.json();
     else {
-      const c = await g(`${drive()}/items/${encodeURIComponent(pid)}/children`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: PHOTO_DIR, folder: {}, "@microsoft.graph.conflictBehavior": "replace" }) });
+      const c = await g(`${drive()}/items/${encodeURIComponent(pid)}/children`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: PD, folder: {}, "@microsoft.graph.conflictBehavior": "replace" }) });
       if (!c.ok) throw await gErr(c, "Graph mappa");
       dir = await c.json();
     }
