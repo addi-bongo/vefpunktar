@@ -145,7 +145,7 @@ function pubEntry(e, now) {
     id: e.id, pid: e.pid, pname: e.pname, start: e.start, end: e.end || null,
     breaks: e.breaks || [], onBreak: !!(e.breaks || []).find((b) => !b.e),
     startDist: e.startDist ?? null, endDist: e.endDist ?? null, startLoc: !!e.startLoc, endLoc: !!e.endLoc,
-    radius: e.radius || null, note: e.note || "", status: e.status, workedMs: worked(e, now), task: e.task || "", endManual: !!e.endManual, src: e.src || "",
+    radius: e.radius || null, note: e.note || "", status: e.status, rejectReason: e.rejectReason || "", workedMs: worked(e, now), task: e.task || "", endManual: !!e.endManual, src: e.src || "",
   };
 }
 
@@ -552,7 +552,7 @@ module.exports = async function (context, req) {
       const mine = [...Object.values(Ep), ...Object.values(Ec)].filter((e) => e && e.wid === wid && !e.deleted).sort((a, b) => b.start - a.start);
       const open = mine.find((e) => !e.end) || null;
       const d = new Date(now); const wd = (d.getUTCDay() + 6) % 7; d.setUTCHours(0, 0, 0, 0); const weekStart = d.getTime() - wd * 864e5;
-      const weekMs = mine.filter((e) => e.start >= weekStart).reduce((s, e) => s + worked(e, now), 0);
+      const weekMs = mine.filter((e) => e.start >= weekStart && e.status !== "hafnad").reduce((s, e) => s + worked(e, now), 0);
       context.res = json(200, {
         worker: { name: w.name, company: w.company || "", gps: needGps(st, w), eftira: canBack(st, w), eftiraDays: backDays(st), area: A.key, kind: w.kind || "starfsmadur", clock: w.clock !== false },
         access: await accessList(w, A, projects),
