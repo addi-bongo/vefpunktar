@@ -152,8 +152,17 @@ module.exports = async function (context, req) {
       if (n0 >= 300) { context.res = json(429, { error: "Of margar myndir á þessum tengli" }); return; }
       const fr = await g(`${drive()}/items/${encodeURIComponent(SH[k].fileId)}?$select=id,name,parentReference`);
       if (!fr.ok) { context.res = json(404, { error: "Teikningin fannst ekki" }); return; }
-      const fi = await fr.json(), parent = fi.parentReference && fi.parentReference.id;
-      const PHOTO_DIR = "Myndir punkta";
+      const fi = await fr.json();
+      let parent = fi.parentReference && fi.parentReference.id, PHOTO_DIR = "Myndir punkta";
+      // Armaþing verktakar: myndir fara í „Myndir“ í rót verksins
+      try {
+        const segs = String((fi.parentReference && fi.parentReference.path) || "").replace(/^.*?root:\/?/, "").split("/").filter(Boolean).map((x) => decodeURIComponent(x));
+        const vi = segs.indexOf("Verktakar");
+        if (vi >= 0 && segs[vi + 1]) {
+          const pr = await g(`${drive()}/root:/${segs.slice(0, vi + 2).map(encodeURIComponent).join("/")}?$select=id`);
+          if (pr.ok) { parent = (await pr.json()).id; PHOTO_DIR = "Myndir"; }
+        }
+      } catch (e) {}
       let dir = null;
       const dr = await g(`${drive()}/items/${encodeURIComponent(parent)}:/${encodeURIComponent(PHOTO_DIR)}?$select=id`);
       if (dr.ok) dir = await dr.json();
