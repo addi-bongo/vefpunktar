@@ -329,6 +329,9 @@ const AUTH=`https://login.microsoftonline.com/${CONFIG.tenant}/oauth2/v2.0`;
 const SCOPES='openid profile offline_access User.Read Files.ReadWrite.All Sites.Read.All';
 const REDIRECT=location.origin+location.pathname;
 const PHOTO_DIR='Myndir punkta',DATA_DIR='_gogn',BD_DIR='_Verkbeiðnir';
+/* Armaþing verktakar: staðlaðar möppur í hverju verki */
+const VK_DIRS=['Myndir','Samskipti','Teikningar','Teikningar gluggaframleiðanda','Tilboðsblöð','Útreikningar','Verkpunkta Skýrslur'],VK_IMG='Myndir',VK_TEIK='Teikningar',VK_REP='Verkpunkta Skýrslur';
+const isVk=()=>area==='verktakar';
 const FAGS=['Arkitekt','Burðarþol','Lagnir','Rafmagn','Loftræsing','Landslag'];
 const AREAS={verktakar:{dir:'Verktakar',name:'Armaþing Verktakar',sub:'VERKTAKAR',col:'#1A4FA0',tdir:'timar'},bygg:{dir:'Byggingafélag',name:'Armaþing Byggingafélag',sub:'BYGGINGAFÉLAG',col:'#141414',tdir:'timar-bygg'}};
 const AREA_DIRS=Object.values(AREAS).map(a=>a.dir);
@@ -833,14 +836,14 @@ $('#menu').onclick=()=>{
   const L=[];const f=curFolder();
   if(view==='folder'){
     if(trail.length===1){if(role!=='pm')L.push({label:'＋ Nýtt verkefni',fn:newFolder});L.push({label:'⇄ Skipta um svæði ('+AR().dir+')',fn:()=>showAreaPick(false)});if(role==='admin')L.push({label:'👥 Aðgangur að appinu',fn:aclEdit})}
-    else L.push(...(trail.length===2&&!isBd()?[{label:'📁 Stofna fagmöppur (Arkitekt, Lagnir…)',fn:makeFagDirs}]:[]),{label:'🔗 Senda viðskiptavini tengil (allar teikningar)',fn:createFolderShare},{label:'🔗 Tenglar á verki',fn:manageFolderShares},{label:'＋ Ný mappa',fn:newFolder},{label:'⬆ Hlaða upp teikningu / mynd',fn:pickSheets},{label:'✎ Endurnefna möppu',fn:renameFolder},{label:'🗑 Eyða möppu',danger:true,fn:deleteFolder});
+    else L.push(...(trail.length===2&&!isBd()?[...(isVk()?[{label:'📁 Stofna möppur verks (Myndir, Teikningar…)',fn:makeVkDirs}]:[]),{label:'📁 Stofna fagmöppur (Arkitekt, Lagnir…)',fn:makeFagDirs}]:[]),{label:'🔗 Senda viðskiptavini tengil (allar teikningar)',fn:createFolderShare},{label:'🔗 Tenglar á verki',fn:manageFolderShares},{label:'＋ Ný mappa',fn:newFolder},{label:'⬆ Hlaða upp teikningu / mynd',fn:pickSheets},{label:'✎ Endurnefna möppu',fn:renameFolder},{label:'🗑 Eyða möppu',danger:true,fn:deleteFolder});
     L.push({label:'↗ Opna möppuna í OneDrive',fn:()=>window.open((f.item&&f.item.webUrl)||'#','_blank')});
   }
   if(view==='sheet'&&curSheet)L.push({label:'⬆ Ný útgáfa af teikningu',fn:newRevision},{label:'🕘 Útgáfusaga',fn:showRevs});
   if(view==='sheet'&&curSheet){L.push({label:'🔗 Senda viðskiptavini tengil',fn:createShare});const sh=Object.entries((SC.get(curSheet.id)||{d:{}}).d.shares||{}).filter(([,x])=>x.active!==false);if(sh.length)L.push({label:`🔗 Tenglar á teikningu (${sh.length})`,fn:manageShares})}
   if(view==='sheet'&&curSheet){const s=scaleOf(),sv=((SC.get(curSheet.id)||{d:{}}).d.custSvor||[]);
     if(sv.length)L.push({label:`💬 Svör viðskiptavina (${sv.length})`,fn:showSvor});
-    L.push({label:'📐 Kvörðun: '+(s?s.how:'engin'),fn:calibrate},{label:'📋 Gluggalisti með málum',fn:showMalList})}
+    L.push({label:'📐 Kvörðun: '+(s?s.how:'engin'),fn:calibrate},{label:'📋 Gluggalisti með málum',fn:showMalList},...(isVk()?[{label:'🖨 Verkpunktaskýrsla (vistast í „Verkpunkta Skýrslur“)',fn:repPunktar}]:[]))}
   if(view==='sheet'&&curSheet)L.push({label:'🏷 Flokkur: '+(catOf(curSheet.id)||'enginn'),fn:()=>editCat(curSheet)},{label:'↗ Opna skrána í OneDrive',fn:()=>window.open(curSheet.webUrl,'_blank')},{label:'🗑 Eyða teikningu',danger:true,fn:deleteSheet});
   if(view==='timar')L.push({label:'↻ Uppfæra',fn:tReload});
   if(view!=='timar')L.push({label:'⏱ Tímaskráning starfsmanna',fn:openTimar});
@@ -897,7 +900,7 @@ function sendShare(title,u){
     else if(k==='msg')copy(msg,'Skilaboð afrituð – límdu þau í SMS eða tölvupóst')};
 }
 /* Tengill á allar teikningar verks */
-async function projDrawings(){const root=projRoot(),out=[];const walk=async(id,dp,pre)=>{for(const x of await children(id)){if(x.folder){if(dp<3&&!hidden(x))await walk(x.id,dp+1,pre+x.name+' › ')}else if(isDrawing(x))out.push({it:x,pre})}};if(root)await walk(root.id,0,'');return out}
+async function projDrawings(){const root=projRoot(),out=[];const walk=async(id,dp,pre)=>{for(const x of await children(id)){if(x.folder){if(dp<3&&!hidden(x)&&!(isVk()&&x.name===VK_IMG))await walk(x.id,dp+1,pre+x.name+' › ')}else if(isDrawing(x))out.push({it:x,pre})}};if(root)await walk(root.id,0,'');return out}
 async function createFolderShare(){
   const root=projRoot();if(!root)return;toast('Sæki teikningar…',8000);
   const cand=[];
@@ -948,7 +951,7 @@ async function newFolder(){
   const root=trail.length===1;
   const r=await ask({title:root?'Nýtt verkefni':'Ný mappa',fields:[{label:'Heiti',ph:root?'t.d. Hverfisgata 12':'t.d. 2. hæð – Rafmagn'}],ok:'Stofna'});
   if(!r||!r[0])return;
-  const it=await mkdir(curFolder().id,r[0]);toast('Mappa stofnuð í OneDrive');openFolder(0,it);
+  const it=await mkdir(curFolder().id,r[0]);if(root&&isVk()){toast('Stofna möppur verksins…',15000);for(const n of VK_DIRS)await ensureDir(it.id,n)}toast(root?'Verkefni stofnað':'Mappa stofnuð í OneDrive');openFolder(0,it);
 }
 async function renameFolder(){
   const f=curFolder();const r=await ask({title:'Endurnefna möppu',fields:[{label:'Heiti',value:f.name}],ok:'Vista'});if(!r||!r[0])return;
@@ -978,26 +981,27 @@ async function shrink(file,max){
 }
 function pickSheets(){$('#sheetIn').value='';$('#sheetIn').click()}
 $('#sheetIn').onchange=safe(async e=>{
-  const files=[...e.target.files],fid=curFolder().id;if(!files.length)return;
+  const files=[...e.target.files];let fid=curFolder().id;if(!files.length)return;
+  const toT=isVk()&&trail.length===2&&!isBd();if(toT)fid=(await ensureDir(fid,VK_TEIK)).id;
   let n=0;const up=[];
   for(const f of files){
     toast(`Hleð upp ${f.name}…`,120000);
     try{const it=await uploadFile(fid,f.name,f,p=>toast(`Hleð upp ${f.name} – ${Math.round(p*100)}%`,120000));if(it&&isDrawing(it))up.push(it);n++}
     catch(err){if(err instanceof AuthErr)throw err;toast(`Gat ekki hlaðið upp ${f.name}: ${err.message}`,5000)}
   }
-  if(n)toast(n===1?'Teikning komin í OneDrive':`${n} skrár komnar í OneDrive`);
+  if(n)toast((n===1?'Teikning komin í ':`${n} skrár komnar í `)+(toT?'„'+VK_TEIK+'“':'OneDrive'));
   if(up.length){const c=await pickCategory(up.length===1?'Í hvaða flokk fer teikningin?':`Í hvaða flokk fara ${up.length} teikningar?`,guessCat(up[0].name),'Sleppa');if(c)await setCats(up,c)}
-  if(n&&view==='folder'&&curFolder().id===fid)openFolder(trail.length-1);
+  if(n&&view==='folder'&&(curFolder().id===fid||toT))openFolder(trail.length-1);
 });
 $('#photoIn').onchange=safe(async e=>{
   const files=[...e.target.files],pid=openPinId,s=curSheet;if(!files.length||!pid||!s)return;
   toast('Hleð upp mynd…',120000);
-  const dir=await ensureDir(s.parentReference.id,PHOTO_DIR);
+  const dir=isVk()&&projRoot()?await ensureDir(projRoot().id,VK_IMG):await ensureDir(s.parentReference.id,PHOTO_DIR);
   const rec=SC.get(s.id),p=rec.d.pins[pid];
   const stampStr=new Date().toISOString().slice(0,16).replace('T',' ').replace(':','');
   const added=[];
   for(const f of files){const blob=await shrink(f,2000);const base=s.name.replace(/\.[^.]+$/,'');const it=await uploadFile(dir.id,`${base} – punktur ${p.n} – ${stampStr}.jpg`,blob);added.push({id:it.id,name:it.name})}
-  editPin(pid,{photos:[...(rec.d.pins[pid].photos||[]),...added]});toast('Mynd vistuð í „'+PHOTO_DIR+'“');
+  editPin(pid,{photos:[...(rec.d.pins[pid].photos||[]),...added]});toast('Mynd vistuð í „'+(isVk()?VK_IMG:PHOTO_DIR)+'“');
 });
 
 /* ---------------- teikning: skoðun, þysjun, punktar ---------------- */
@@ -2166,6 +2170,36 @@ async function notifyRev(it,v,note){
   d.classList.add('open');
   d.onclick=async e=>{let el;if(e.target===d||e.target.closest('[data-nx]')){d.classList.remove('open');d.onclick=null;return}
     if(el=e.target.closest('[data-nc]')){const w=tSt.workers[el.dataset.nc];try{await navigator.clipboard.writeText(msg(w));toast('Skilaboð afrituð')}catch(x){toast('Gat ekki afritað',3000)}}};
+}
+/* Verktakar: staðlaðar möppur verks og Verkpunktaskýrsla sem vistast í „Verkpunkta Skýrslur“ */
+async function makeVkDirs(){
+  const f=curFolder();const have=new Set((await children(f.id)).filter(i=>i.folder).map(i=>i.name.toLowerCase()));const miss=VK_DIRS.filter(x=>!have.has(x.toLowerCase()));
+  if(!miss.length)return toast('Allar möppur verksins eru þegar til');
+  if(!await ask({title:'Stofna möppur verks?',text:`Stofna ${miss.join(', ')} í „${f.name}“.`,ok:'Stofna'}))return;
+  for(const n of miss)await ensureDir(f.id,n);toast('Möppur stofnaðar');openFolder(trail.length-1);
+}
+async function repPunktar(){
+  const s=curSheet,pins=sheetPins(),root=projRoot();if(!s||!root)return;if(!pins.length)return toast('Engir punktar á þessari teikningu');
+  const w=window.open('','_blank');if(w)w.document.write('<p style="font:16px system-ui;padding:30px">Bý til skýrslu…</p>');
+  try{
+    toast('Bý til skýrslu…',30000);
+    const sc=scaleOf(),now=new Date(),dn=String(s.name||'Teikning').replace(/\.[^.]+$/,''),proj=root.name;
+    let img='';try{img=(await dimsCanvas()).toDataURL('image/jpeg',.82)}catch(e){}
+    let logo='';try{const b=await(await fetch('/icon-192.png')).blob();logo=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result);fr.readAsDataURL(b)})}catch(e){}
+    const P=pins.map(([,p])=>p),cnt=k=>P.filter(p=>p.wKind===k).length,maelt=P.filter(p=>p.wDone).length,lok=P.filter(p=>p.status==='lokid').length;
+    const rows=P.map(p=>{const m=malOf(p,sc),st=stK(p),th=p.cust&&p.cust.skipta?(THL[p.cust.thorf]||'Merkt af viðskiptavini'):'';
+      return`<tr><td><b>${p.n}</b></td><td>${esc(p.title||'')}</td><td>${esc(WK[p.wKind]||'–')}</td><td><span class="st" style="background:${st.c}">${esc(p.wDone&&p.status!=='lokid'?'Mælt':st.l)}</span></td><td style="white-space:nowrap">${m?`${m.b} × ${m.h}`:'–'}</td><td>${esc(th)}</td><td>${esc(p.desc||'')}${(p.photos||[]).length?` <span class="mut">📷 ${(p.photos||[]).length}</span>`:''}</td></tr>`}).join('');
+    const ttl='Verkpunktaskýrsla',sub=`${proj} · ${dn}`;
+    const pl=(n,a,b)=>`${n} ${n%10===1&&n%100!==11?a:b}`,ox=P.length-cnt('gluggi')-cnt('gler')-cnt('hurd');
+    const body=`<div class="box"><b>${pl(P.length,'punktur','punktar')}</b> · ${pl(cnt('gluggi'),'gluggi','gluggar')} · ${cnt('gler')} gler · ${pl(cnt('hurd'),'hurð','hurðir')}${ox?` · ${pl(ox,'óskilgreindur','óskilgreindir')}`:''} &nbsp;|&nbsp; <b>${maelt}</b> ${maelt%10===1&&maelt%100!==11?'mældur':'mældir'} · <b>${lok}</b> lokið</div>${img?`<img src="${img}" alt="" style="width:100%;border:1px solid #ddd;border-radius:6px;margin:6px 0 10px">`:''}<h2>Punktar</h2><table><thead><tr><th>Nr.</th><th>Heiti</th><th>Gerð</th><th>Staða</th><th>Mál (mm)</th><th>Ósk viðskiptavinar</th><th>Lýsing</th></tr></thead><tbody>${rows}</tbody></table>`;
+    const html=(auto)=>`<!doctype html><html lang="is"><head><meta charset="utf-8"><title>${esc(ttl)} – ${esc(sub)}</title><style>@page{size:A4;margin:14mm}*{box-sizing:border-box}body{font:10.5pt/1.4 Arial,Helvetica,sans-serif;color:#16181d;margin:0}header{display:flex;align-items:center;gap:12px;border-bottom:3px solid #1A4FA0;padding-bottom:10px;margin-bottom:14px}header img{width:40px;height:40px}header b{display:block;font-size:13pt;letter-spacing:.04em;color:#1A4FA0}header span{color:#555;font-size:10pt}header .r{margin-left:auto;text-align:right;color:#555;font-size:10pt}h1{font-size:18pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 6px;border-bottom:1px solid #ddd;padding-bottom:3px}.mut{color:#666;font-size:9pt}table{width:100%;border-collapse:collapse;margin:6px 0}th,td{border-bottom:1px solid #e3e3e3;padding:5px 6px;text-align:left;vertical-align:top;font-size:9.5pt}th{background:#1A4FA0;color:#fff;font-size:8.5pt;text-transform:uppercase;letter-spacing:.03em}tr{page-break-inside:avoid}.st{display:inline-block;border-radius:10px;padding:1px 8px;color:#fff;font-size:8.5pt;font-weight:700;white-space:nowrap}.box{border:1px solid #c7d7f5;background:#eef4ff;border-radius:8px;padding:8px 12px;margin:8px 0}footer{margin-top:20px;color:#888;font-size:8.5pt;border-top:1px solid #eee;padding-top:6px}@media screen{body{max-width:820px;margin:20px auto;padding:0 20px}}</style></head><body><header>${logo?`<img src="${logo}" alt="">`:''}<div><b>${esc(AR().name.toUpperCase())}</b><span>${esc(sub)}</span></div><div class="r">${now.toLocaleDateString('is-IS',{day:'numeric',month:'long',year:'numeric'})}</div></header><h1>${esc(ttl)}</h1>${body}<footer>Útbúið í Verkpunktum ${esc(now.toLocaleString('is-IS'))} af ${esc(me.name||me.email)}</footer>${auto?'<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script>':''}</body></html>`;
+    if(w){w.document.open();w.document.write(html(true));w.document.close()}
+    const stamp=now.toISOString().slice(0,16).replace('T',' ').replace(':',''),name=`Verkpunktaskýrsla – ${dn} – ${stamp}`;let saved='';
+    try{const dir=await ensureDir(root.id,VK_REP),hi=await uploadFile(dir.id,name+'.html',new Blob([html(false)],{type:'text/html'}));saved='HTML';
+      try{const r=await g(`${D()}/items/${hi.id}/content?format=pdf`);if(!r.ok)throw 0;const pdf=await r.blob();if(pdf.size<800||String.fromCharCode(...new Uint8Array(await pdf.slice(0,4).arrayBuffer()))!=='%PDF')throw 0;await uploadFile(dir.id,name+'.pdf',new Blob([pdf],{type:'application/pdf'}));await g(`${D()}/items/${hi.id}`,{method:'DELETE'});saved='PDF'}catch(e){}
+    }catch(e){if(e instanceof AuthErr)throw e}
+    toast(saved?`Skýrslan vistuð í „${VK_REP}“ (${saved})`:'Skýrslan opnaðist en ekki tókst að vista afrit í möppu verksins',6000);
+  }catch(e){try{w&&w.close()}catch(x){}throw e}
 }
 async function makeFagDirs(){
   const f=curFolder();const have=new Set((await children(f.id)).filter(i=>i.folder).map(i=>i.name.toLowerCase()));const miss=FAGS.filter(x=>!have.has(x.toLowerCase()));
