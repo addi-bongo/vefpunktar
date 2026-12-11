@@ -140,7 +140,10 @@ function render(){
         <label><span>Nafn <span aria-hidden="true">*</span></span><input type="text" name="nafn" required autocomplete="name" aria-describedby="err-nafn"><p class="error" id="err-nafn" role="alert"></p></label>
         <label><span>Netfang <span aria-hidden="true">*</span></span><input type="email" name="netfang" required autocomplete="email" inputmode="email" aria-describedby="err-netfang"><p class="error" id="err-netfang" role="alert"></p></label>
       </div>
-      <label><span>Fyrirtæki / húsfélag</span><input type="text" name="fyrirtaeki" autocomplete="organization"></label>
+      <div class="two">
+        <label><span>Sími</span><input type="tel" name="simi" autocomplete="tel" inputmode="tel"></label>
+        <label><span>Fyrirtæki / húsfélag</span><input type="text" name="fyrirtaeki" autocomplete="organization"></label>
+      </div>
       <label><span>Gerð glugga</span><select name="gerd"><option value="">Veldu gerð…</option><option value="Timbur">Timbur</option><option value="Ál/Timbur">Ál/Timbur</option><option value="Veit ekki">Veit ekki – óska eftir ráðgjöf</option></select></label>
       <div class="two">
         <label><span>Óskir um lit – inni</span><input type="text" name="liturInni" placeholder="T.d. hvítur (RAL 9010)"></label>
@@ -157,7 +160,7 @@ function render(){
   $('#chips').addEventListener('click', e => { const w = e.target.closest('[data-wnt]'); if(w){ WANT.set(w.dataset.wnt, w.dataset.v); upd(); return; } const x = e.target.closest('[data-phx]'); if(!x) return; const [id, k] = [x.dataset.phx, +x.dataset.k]; const L = PH.get(id) || []; L.splice(k, 1); PH.set(id, L); upd(); });
   $('#f').addEventListener('submit', send);
   for(const n of ['nafn','netfang']) $('#f').elements[n].addEventListener('blur', () => check(n));
-  try{ const m = JSON.parse(localStorage.getItem('vp_cust') || 'null'); if(m){ for(const k of ['nafn','netfang','fyrirtaeki']) if(m[k]) $('#f').elements[k].value = m[k]; } }catch(e){}
+  try{ const m = JSON.parse(localStorage.getItem('vp_cust') || 'null'); if(m){ for(const k of ['nafn','netfang','fyrirtaeki','simi']) if(m[k]) $('#f').elements[k].value = m[k]; } }catch(e){}
   upd();
 }
 function drawSheet(){
@@ -253,8 +256,8 @@ async function send(e){
   const body = { sel:[...sel], myndir:{}, thorf:{} };
   for(const id of sel){ const w = WANT.get(id); if(w) body.thorf[id] = w; }
   for(const id of sel){ const L = (PH.get(id) || []).filter(m => m.id).map(m => m.id); if(L.length) body.myndir[id] = L; }
-  for(const k of ['nafn','netfang','fyrirtaeki','athugasemd','gerd','liturInni','liturUti']) body[k] = f.elements[k].value.trim();
-  try{ localStorage.setItem('vp_cust', JSON.stringify({nafn:body.nafn, netfang:body.netfang, fyrirtaeki:body.fyrirtaeki})); }catch(_){}
+  for(const k of ['nafn','netfang','fyrirtaeki','simi','athugasemd','gerd','liturInni','liturUti']) body[k] = f.elements[k].value.trim();
+  try{ localStorage.setItem('vp_cust', JSON.stringify({nafn:body.nafn, netfang:body.netfang, fyrirtaeki:body.fyrirtaeki, simi:body.simi})); }catch(_){}
   const b = $('#send'); b.disabled = true; b.textContent = 'Sendi…';
   try{
     const r = await fetch('/api/g/' + token, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
