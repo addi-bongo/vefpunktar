@@ -192,6 +192,8 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .wpick{max-height:50vh;overflow:auto}.wpick button.on{background:#e8eef8}.wpick small{color:var(--mut);font-weight:400}
 .stpill{border:0;border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px;color:#fff;cursor:pointer}
 .stchip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+.fsav{width:38px;height:38px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
+.fsb{display:inline-block;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;flex:none;line-height:1.3}
 .stfilt{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
 .stfilt button{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--mut)}
 .stfilt button.on{background:#141414;color:#fff;border-color:#141414}
@@ -623,7 +625,7 @@ async function initDrive(){
   const top=await ensureDir('root',CONFIG.rootFolder);topItem=top;
   gogn=await ensureDir(top.id,DATA_DIR);
   const root=await ensureDir(top.id,AR().dir);
-  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];bdDir=null;bdItems=null;bdD=null;bdAt=0;
+  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];bdDir=null;bdItems=null;bdD=null;bdAt=0;fsD=null;fsAt=0;
   trail=[{id:root.id,name:'Verkefni',item:root}];
 }
 function pickDrive(){
@@ -679,10 +681,10 @@ function renderFolder(reset){
   const others=items.filter(i=>i.file&&!isDrawing(i)&&!hidden(i));
   let h=`<div class="wrap">`;
   if(isRoot){
-    if(role==='pm'&&rootTab==='beidnir')rootTab='verkefni';
+    if(role==='pm'&&(rootTab==='beidnir'||rootTab==='fyrirspurnir'))rootTab='verkefni';if(role!=='pm')fsLoad(false);const fsN=fsNy();
     const bdN=bdItems?bdItems.filter(i=>['ny','tilbod'].includes(bdSt(i.id))).length:0;
-    h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],...(role==='pm'?[]:[['beidnir','Beiðnir'+(bdN?' '+bdN:'')]]),['timalina','Tímalína'],['punktar','Punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
-    if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'||rootTab==='beidnir'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootTab==='beidnir'?bdHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
+    h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],...(role==='pm'?[]:[['fyrirspurnir','Fyrirspurnir'+(fsN?' '+fsN:'')],['beidnir','Beiðnir'+(bdN?' '+bdN:'')]]),['timalina','Tímalína'],['punktar','Punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+    if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'||rootTab==='beidnir'||rootTab==='fyrirspurnir'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootTab==='beidnir'?bdHTML():rootTab==='fyrirspurnir'?fsHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
     h+=`<h2>Verkefni – ${esc(AR().dir)}</h2><div class="drive">☁️ ${esc(cfg.driveName)} › ${esc(CONFIG.rootFolder)} › ${esc(AR().dir)}</div>`;
     tlLoad(false);const SF=stFiltHTML(subs),vis=subs.filter(s=>stMatch(s.id));h+=SF;
     h+=subs.length?(vis.length?`<div class="card rows">${vis.map(s=>{const st=stOf(s.id);return`<div class="row" data-folder="${esc(s.id)}"><div class="ico">🏗️</div><div class="grow"><b>${esc(s.name)}</b><small>${(()=>{const g=tlFirst(s.id,'gluggar'),u=tlFirst(s.id,'upphaf');return g||u?[g&&'🪟 Gluggar '+fmtDue(g.date),u&&'🚧 Hefst '+fmtDue(u.date)].filter(Boolean).join(' · '):s.folder.childCount+' atriði · breytt '+fmt(Date.parse(s.lastModifiedDateTime))})()}</small>${(()=>{const m=tlCounts(),c=m&&m[s.name];const n=c?c.gluggi+c.hurd+c.gler:0;return n?`<div class="pbar" title="Mælt ${c.dn} af ${n}"><i style="width:${Math.round(c.dn/n*100)}%"></i></div><small style="font-size:11px">Mælt ${c.dn} af ${n}</small>`:''})()}</div>${st?`<span class="stchip" style="background:${PST[st][1]}">${PST[st][0]}</span>`:''}<span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty">Engin verkefni með þessa stöðu.</div>')
@@ -1124,11 +1126,11 @@ function openPin(id,focus){
   openPinId=id;$('#panel').dataset.mode='pin';renderPanel(true);$('#panel').classList.add('open');renderPins();
   const rec=SC.get(curSheet.id),p=rec&&rec.d.pins[id];if(p&&(focus||innerWidth<900))setTimeout(()=>focusPin(p),focus?60:0);
 }
-function closePanel(){flushFields();$('#panel').classList.remove('open');if(openPinId){openPinId=null;renderPins()}}
+function closePanel(){flushFields();if(openFsId){fsFlush();openFsId=null}$('#panel').classList.remove('open');if(openPinId){openPinId=null;renderPins()}}
 function renderPanel(full){
   const pb=$('#pbody');
   if($('#panel').dataset.mode==='mal')return renderMal();
-  if($('#panel').dataset.mode==='svor')return;
+  if($('#panel').dataset.mode==='svor'||$('#panel').dataset.mode==='fs')return;
   if($('#panel').dataset.mode==='list'){const sl=$('#slist');if(sl&&!(document.activeElement&&document.activeElement.id==='q'))sl.innerHTML=pinListHTML(sheetPins().map(([pid,p])=>({fid:curSheet.id,pid,p})),false);return}
   const rec=SC.get(curSheet.id),id=openPinId,p=rec&&rec.d.pins[id];if(!p||p.deleted){closePanel();return}
   const st=stK(p),SS=STK[p.kind]||ST;
@@ -1512,6 +1514,98 @@ function stBarHTML(pid){tlLoad(false);if(!tlD)return'';const s=stOf(pid),w=tlWar
 function stPick(pid){actions([...Object.entries(PST).map(([k,[l]])=>({label:(stOf(pid)===k?'● ':'')+l,fn:()=>stSet(pid,k)})),{label:'Engin staða',fn:()=>stSet(pid,'')}])}
 async function stSet(pid,s){tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};const o=d.stages[pid],now=Date.now(),by=me.name||me.email,lg=(o&&Array.isArray(o.log)?o.log:(o&&o.s?[{s:o.s,at:o.at,by:o.by}]:[]));d.stages[pid]={s,at:now,by,log:lg.concat([{s,at:now,by}]).slice(-40)};return d},tlInit);toast(s?'Staða: '+PST[s][0]:'Staða fjarlægð');if(view==='folder')renderFolder(false)}
 
+/* ---------------- fyrirspurnir: fyrstu samskipti (Facebook/Meta, vefur, sími…) ---------------- */
+const FST={ny:['Ný','#e5484d'],samband:['Haft samband','#f5a524'],tilbod:['Tilboð sent','#3b82f6'],verk:['Verk','#30a46c'],hafnad:['Hafnað','#9ca3af']};
+const FSRC=[['meta','Facebook / Meta','#1877f2','FB'],['vefur','Vefsíða','#7c3aed','Vefur'],['simi','Sími','#0f766e','Sími'],['post','Tölvupóstur','#b45309','Póstur'],['annad','Annað','#6b7280','Annað']];
+const fsSrc=s=>{const v=String(s||'').toLowerCase();if(/face|meta|\bfb\b|insta/.test(v))return FSRC[0];if(/vef|web|wix|síð/.test(v))return FSRC[1];if(/s[ií]m|hring/.test(v))return FSRC[2];if(/p[oó]st|mail/.test(v))return FSRC[3];return FSRC[4]};
+/* fyrstu fyrirspurnirnar úr Facebook-auglýsingunni (fluttar úr eldri prufuútgáfu) – settar inn einu sinni */
+const FS_SEED={verktakar:{
+ 'fb-20261211-0635-bergljot':{name:'Bergljót Björk',phone:'+354 854 1406',email:'bergljotbjork@gmail.com',address:'',postcode:'101',city:'',work:'Skipta um gler',notes:'',status:'ny',source:'Facebook-auglýsing',createdAt:1796970900000},
+ 'fb-20261211-1014-linda':{name:'Linda Sóley Liu',phone:'+354 663 6999',email:'icelandtour1@gmail.com',address:'',postcode:'109',city:'',work:'Hvort tveggja / annað',notes:'',status:'ny',source:'Facebook-auglýsing',createdAt:1796984040000},
+ 'fb-20261211-1018-johann':{name:'Jóhann Friðrik Haraldsson',phone:'+354 665 8805',email:'johannfridrik@hotmail.com',address:'',postcode:'108',city:'',work:'Hvort tveggja / annað',notes:'',status:'ny',source:'Facebook-auglýsing',createdAt:1796984280000}}};
+let fsD=null,fsAt=0,fsBusy=false,fsFilt='active',fsSrcF='',openFsId=null,fsT=null;const fsPend={};
+const fsFile=()=>area+'.json';
+const fsInit=()=>({v:1,items:{}});
+const fsRe=()=>{if(view==='folder'&&trail.length===1&&rootTab==='fyrirspurnir')renderFolder(false)};
+const fsNy=()=>fsD?Object.values(fsD.items).filter(l=>!l.deleted&&(l.status||'ny')==='ny').length:0;
+function fsLoad(force){if(fsBusy||(!force&&fsAt&&Date.now()-fsAt<60000))return;fsBusy=true;const a=area,first=!fsAt;
+  (async()=>{const r=await jRead('fyrirspurnir',fsFile());let x=(r&&r.d)||null;const seed=FS_SEED[a];
+    if(seed&&!(x&&x.seeded))x=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};if(!q.seeded){for(const[id,v]of Object.entries(seed))if(!q.items[id])q.items[id]={...v};q.seeded=true}return q},fsInit);
+    if(a!==area)return;fsD=x||fsInit();fsD.items=fsD.items||{};fsAt=Date.now()})()
+  .catch(e=>{if(e instanceof AuthErr)return needLogin();toast('Fyrirspurnir: '+e.message,5000)})
+  .finally(()=>{fsBusy=false;if(view==='folder'&&trail.length===1&&(rootTab==='fyrirspurnir'||first))renderFolder(false);if(openFsId&&$('#panel').dataset.mode==='fs')fsPanel(false)})}
+async function fsSave(id,ch){const n=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};q.items[id]={...(q.items[id]||{}),...ch,updatedAt:Date.now(),updatedBy:me.name||me.email};return q},fsInit);fsD=n;fsD.items=fsD.items||{};fsAt=Date.now()}
+const fsIni=n=>String(n||'?').trim().split(/\s+/).slice(0,2).map(w=>w[0]||'').join('').toUpperCase()||'?';
+const fsBadge=s=>{const x=fsSrc(s);return`<span class="fsb" style="background:${x[2]}" title="${esc(s||x[1])}">${x[3]}</span>`};
+const fsWhere=l=>[l.address,[l.postcode,l.city].filter(Boolean).join(' ')].filter(Boolean).join(', ');
+function fsRow(id,l){const st=FST[l.status]||FST.ny,w=fsWhere(l);
+  return`<div class="row" data-fs="${esc(id)}"><span class="fsav" style="background:${st[1]}">${esc(fsIni(l.name))}</span><div class="grow"><b>${esc(l.name||'Ónefnd fyrirspurn')}</b><small>${st[0]}${l.work?' · '+esc(l.work):''}${w?' · '+esc(w):''} · ${fmt(l.createdAt)}${l.folderId?' · 🏗️ verkefni':l.bdId?' · 📝 beiðni':''}</small></div>${fsBadge(l.source)}<span class="chev">›</span></div>`}
+function fsHTML(){
+  fsLoad(false);
+  let h=`<h2>Fyrirspurnir – ${esc(AR().dir)}</h2><p class="dmut" style="margin:0 0 10px;font-size:13px">Fyrstu samskipti við mögulega viðskiptavini. Hringdu, merktu stöðu og gerðu að verkbeiðni – eða stofnaðu verkefni beint.</p>`;
+  if(!fsD)return h+'<div class="empty"><span class="spin"></span><br>Sæki fyrirspurnir…</div>';
+  const all=Object.entries(fsD.items).filter(([,l])=>!l.deleted).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0));
+  const F={active:l=>!['verk','hafnad'].includes(l.status||'ny'),ny:l=>(l.status||'ny')==='ny',verk:l=>l.status==='verk',hafnad:l=>l.status==='hafnad',allar:()=>true};
+  const bySrc=all.filter(([,l])=>!fsSrcF||fsSrc(l.source)[0]===fsSrcF),cnt=k=>bySrc.filter(([,l])=>F[k](l)).length,vis=bySrc.filter(([,l])=>(F[fsFilt]||F.active)(l));
+  const srcs=new Set(all.map(([,l])=>fsSrc(l.source)[0]));
+  h+=`<div class="stfilt">${[['active','Í vinnslu'],['ny','Nýjar'],['verk','Orðið verk'],['hafnad','Hafnað'],['allar','Allar']].map(([k,l])=>`<button data-fsf="${k}" class="${fsFilt===k?'on':''}">${l} ${cnt(k)}</button>`).join('')}</div>`;
+  h+=`<div class="stfilt"><button data-fss="" class="${!fsSrcF?'on':''}">Allar leiðir</button>${FSRC.filter(s=>srcs.has(s[0])||fsSrcF===s[0]).map(s=>`<button data-fss="${s[0]}" class="${fsSrcF===s[0]?'on':''}"><span class="fsb" style="background:${s[2]};margin-right:5px">${s[3]}</span>${s[1]} ${all.filter(([,l])=>fsSrc(l.source)[0]===s[0]).length}</button>`).join('')}</div>`;
+  h+=vis.length?`<div class="card rows">${vis.map(([id,l])=>fsRow(id,l)).join('')}</div>`:`<div class="empty"><b>${all.length?'Engar fyrirspurnir í þessum flokki':'Engar fyrirspurnir enn'}</b>${all.length?'':'Ýttu á „＋ Ný fyrirspurn“ til að skrá.'}</div>`;
+  return h+`<button class="btn fab" data-fsnew="1">＋ Ný fyrirspurn</button>`;
+}
+const FS_SRCL=['Facebook-auglýsing','Instagram','Vefsíða','Sími','Tölvupóstur','Meðmæli'];
+async function fsNew(){
+  const v=await ask({title:'Ný fyrirspurn',fields:[{label:'Nafn'},{label:'Sími',type:'tel'},{label:'Netfang',type:'email'},{label:'Heimilisfang'},{label:'Póstnúmer'},{label:'Hvað á að gera?',ph:'t.d. Skipta um gler'},{label:'Hvaðan kom hún?',ph:'Facebook-auglýsing, sími, vefsíða…',list:FS_SRCL}],ok:'Skrá'});if(!v||!v[0])return;
+  const id='f'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+  await fsSave(id,{name:v[0],phone:v[1],email:v[2],address:v[3],postcode:v[4],city:'',work:v[5],source:v[6]||'Handskráð',notes:'',status:'ny',createdAt:Date.now(),createdBy:me.name||me.email});fsRe();fsOpen(id);
+}
+function fsOpen(id){openFsId=id;if(openPinId){openPinId=null;try{renderPins()}catch(e){}}const p=$('#panel');p.dataset.mode='fs';fsPanel(true);p.classList.add('open')}
+function fsPanel(force){
+  const pb=$('#pbody'),l=fsD&&fsD.items[openFsId];if(!l)return;const ae=document.activeElement;if(!force&&ae&&pb.contains(ae)&&/^fs-/.test(ae.id||''))return;
+  const st=l.status||'ny',sx=fsSrc(l.source),f=(k,lab,ph,type)=>`<label class="fl">${lab}<input id="fs-${k}" type="${type||'text'}" placeholder="${esc(ph||'')}" value="${esc(l[k]||'')}"></label>`;
+  pb.innerHTML=`<div class="ph"><span class="fsav" style="background:${(FST[st]||FST.ny)[1]}">${esc(fsIni(l.name))}</span><input id="fs-name" placeholder="Nafn" value="${esc(l.name||'')}" style="flex:1;font-size:17px;font-weight:600;border:0;padding:6px 2px;outline:0;min-width:0;background:transparent"><button class="x" data-fsa="close">✕</button></div>
+  <div style="margin:-4px 0 12px;font-size:13px;color:var(--mut)">${fsBadge(l.source)} ${esc(l.source||sx[1])} · barst ${fmt(l.createdAt)}</div>
+  <div class="seg" style="flex-wrap:wrap">${Object.entries(FST).map(([k,[lb,c]])=>`<button data-fsa="st" data-v="${k}" class="${st===k?'on':''}" style="flex:1 1 30%;${st===k?'background:'+c:''}">${lb}</button>`).join('')}</div>
+  <div class="row2" style="margin-bottom:14px">${l.phone?`<a class="btn" style="text-align:center;text-decoration:none" href="tel:${esc(String(l.phone).replace(/\s/g,''))}">📞 Hringja</a>`:`<button class="btn ghost" disabled style="opacity:.45">📞 Enginn sími</button>`}${l.email?`<a class="btn ghost" style="text-align:center;text-decoration:none" href="mailto:${esc(l.email)}?subject=${encodeURIComponent('Armaþing – '+(l.work||'fyrirspurn'))}">✉ Senda póst</a>`:`<button class="btn ghost" disabled style="opacity:.45">✉ Ekkert netfang</button>`}</div>
+  ${f('work','Hvað á að gera?','t.d. Skipta um gler')}
+  <div class="row2">${f('phone','Sími','','tel')}${f('email','Netfang','','email')}</div>
+  ${f('address','Heimilisfang','Gata og númer')}
+  <div class="row2">${f('postcode','Póstnúmer')}${f('city','Bær')}</div>
+  <label class="fl">Hvaðan kom fyrirspurnin?<input id="fs-source" list="fs-srcl" value="${esc(l.source||'')}" placeholder="t.d. Facebook-auglýsing"><datalist id="fs-srcl">${FS_SRCL.map(x=>`<option value="${x}">`).join('')}</datalist></label>
+  <label class="fl">Athugasemdir<textarea id="fs-notes" placeholder="Fjöldi glugga, hvenær má hringja, tilboðsverð…">${esc(l.notes||'')}</textarea></label>
+  <div class="row2" style="margin-top:6px">${l.bdId?`<button class="btn ghost" data-fsa="openbd">📝 Opna verkbeiðni</button>`:`<button class="btn ghost" data-fsa="mkbd">📝 Gera að verkbeiðni</button>`}${l.folderId?`<button class="btn ghost" data-fsa="openproj">🏗️ Opna verkefni</button>`:`<button class="btn" data-fsa="mkproj">🏗️ Stofna verkefni</button>`}</div>
+  <div class="dmut" style="font-size:12px;margin:14px 0 8px">${l.updatedBy?'Síðast breytt af '+esc(l.updatedBy)+' · '+fmt(l.updatedAt):''}</div>
+  <button class="btn danger" data-fsa="del" style="width:100%">Eyða fyrirspurn</button>`;
+}
+function fsFlush(){clearTimeout(fsT);const ch={...fsPend};for(const k in fsPend)delete fsPend[k];if(!openFsId||!Object.keys(ch).length)return Promise.resolve();return fsSave(openFsId,ch).then(fsRe).catch(e=>toast('Vistun mistókst: '+e.message,5000))}
+const fsGoProj=it=>{closePanel();allScAt=0;tProjects=[];trail=trail.slice(0,1);rootTab='verkefni';ls.set('vp_roottab',rootTab);return openFolder(0,it)};
+async function fsAct(el){
+  const a=el.dataset.fsa,id=openFsId,l=fsD&&fsD.items[id];if(a==='close')return closePanel();if(!l)return;await fsFlush();
+  if(a==='st'){await fsSave(id,{status:el.dataset.v});toast('Staða: '+FST[el.dataset.v][0]);fsPanel(true);return fsRe()}
+  if(a==='del'){if(!await ask({title:'Eyða fyrirspurn?',text:`Fyrirspurn frá „${l.name||''}“ verður eytt.`,ok:'Eyða',danger:true}))return;await fsSave(id,{deleted:true});closePanel();return fsRe()}
+  const vk={cust:l.name||'',phone:l.phone||'',email:l.email||'',addr:fsWhere(l),desc:l.work||'',note:[l.notes,'Uppruni: '+(l.source||fsSrc(l.source)[1])+' · fyrirspurn barst '+fmt(l.createdAt)].filter(Boolean).join('\n')};
+  const defName=[l.address,l.name].filter(Boolean).join(' – ')||l.name||'Nýtt verk';
+  if(a==='mkbd'){const r=await ask({title:'Gera að verkbeiðni',text:'Verkbeiðnin fær allar upplýsingar úr fyrirspurninni. Þegar tilboð er samþykkt verður hún að verkefni.',fields:[{label:'Heiti verkbeiðni',value:defName}],ok:'Stofna beiðni'});if(!r||!r[0])return;
+    await bdEnsure();const it=await mkdir(bdDir.id,r[0]);await bdSave(it.id,{name:it.name,...vk,status:'ny',src:'fyrirspurn',fsId:id,createdAt:Date.now(),createdBy:me.name||me.email});bdItems=[...(bdItems||[]),it];
+    await fsSave(id,{bdId:it.id,...(st0(l)==='ny'?{status:'samband'}:{})});closePanel();toast('Verkbeiðni stofnuð');rootTab='beidnir';ls.set('vp_roottab',rootTab);return bdOpen(it)}
+  if(a==='openbd'){await bdEnsure();let it;try{it=await gj(`${D()}/items/${l.bdId}`)}catch(x){return toast('Verkbeiðnin fannst ekki')}if(it.parentReference&&it.parentReference.id===bdDir.id){closePanel();return bdOpen(it)}return fsGoProj(it)}
+  if(a==='mkproj'){const r=await ask({title:'Stofna verkefni',text:'Verkefnið fær upplýsingar um verkkaupa úr fyrirspurninni.',fields:[{label:'Heiti verkefnis',value:defName}],ok:'Stofna'});if(!r||!r[0])return;
+    toast('Stofna verkefni…',15000);const it=await mkdir(rootItem.id,r[0]);if(isVk())for(const n of VK_DIRS)await ensureDir(it.id,n);
+    try{await bdEnsure();await bdSave(it.id,{...vk,name:it.name,src:'fyrirspurn',fsId:id,createdAt:Date.now(),createdBy:me.name||me.email})}catch(e){toast('Gat ekki vistað upplýsingar um verkkaupa: '+e.message,6000)}
+    await fsSave(id,{folderId:it.id,status:'verk'});toast('Verkefni stofnað');return fsGoProj(it)}
+  if(a==='openproj'){let it;try{it=await gj(`${D()}/items/${l.folderId}`)}catch(x){return toast('Verkefnið fannst ekki')}return fsGoProj(it)}
+}
+const st0=l=>l.status||'ny';
+$('#pbody').addEventListener('input',e=>{const m=(e.target.id||'').match(/^fs-(\w+)$/);if(!m||!openFsId)return;fsPend[m[1]]=e.target.value.trim();clearTimeout(fsT);fsT=setTimeout(fsFlush,800)});
+$('#pbody').addEventListener('focusout',e=>{if(/^fs-/.test(e.target.id||''))fsFlush()});
+$('#pbody').addEventListener('click',safe(async e=>{const el=e.target.closest('[data-fsa]');if(el)await fsAct(el)}));
+$('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
+  if(el=t.closest('[data-fs]'))return fsOpen(el.dataset.fs);
+  if(el=t.closest('[data-fsf]')){fsFilt=el.dataset.fsf;return renderFolder(false)}
+  if(el=t.closest('[data-fss]')){fsSrcF=el.dataset.fss;return renderFolder(false)}
+  if(t.closest('[data-fsnew]'))return fsNew();
+}));
+
 /* ---------------- verkbeiðnir: áður en verk verður að verkefni ---------------- */
 const BDS={ny:['Ný','#2563eb'],tilbod:['Tilboð sent','#d97706'],samthykkt:['Samþykkt','#16a34a'],hafnad:['Hafnað','#9ca3af']};
 let bdDir=null,bdItems=null,bdD=null,bdAt=0,bdBusy=false,bdFilt='opnar';
@@ -1590,6 +1684,7 @@ async function bdApprove(){
   const walk=async(id,d)=>{for(const x of await children(id)){if(x.folder){if(d<3&&!hidden(x))await walk(x.id,d+1)}else if(isDrawing(x)){const rec=await loadSc(x.id,true);if(rec.eTag){stamp(rec,x);rec.dirty=true}}}};
   try{await walk(it.id,0);await Promise.all([...SC].filter(([,r])=>r.dirty).map(([id])=>flush(id)))}catch(e){console.error(e)}
   await bdSave(f.id,{status:'samthykkt',approvedAt:Date.now(),approvedBy:me.name||me.email,projectId:it.id,name:it.name});
+  {const fid=bdRec(f.id).fsId;if(fid)try{await fsSave(fid,{folderId:it.id,status:'verk'})}catch(e){}}
   try{tlD=await jUpdate('timalina','allt.json',d=>{d.stages=d.stages||{};if(!d.stages[it.id])d.stages[it.id]={s:'maeling',at:Date.now(),by:me.name||me.email};return d},tlInit)}catch(e){}
   if(bdItems)bdItems=bdItems.filter(i=>i.id!==f.id);allScAt=0;tProjects=[];
   trail=trail.slice(0,1);rootTab='verkefni';ls.set('vp_roottab',rootTab);toast('„'+it.name+'“ er komið í Verkefni');openFolder(0,it);
