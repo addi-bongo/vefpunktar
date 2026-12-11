@@ -203,6 +203,7 @@ module.exports = async function (context, req) {
       const info = {
         nafn: clean(b.nafn, 80), netfang: clean(b.netfang, 120), fyrirtaeki: clean(b.fyrirtaeki, 120), athugasemd: clean(b.athugasemd, 2000),
       };
+      if (clean(b.simi, 30)) info.simi = clean(b.simi, 30);
       // Óskir: gerð glugga og litir (valfrjálst)
       const gerd = clean(b.gerd, 20);
       if (["Timbur", "Ál/Timbur", "Veit ekki"].includes(gerd)) info.gerd = gerd;
