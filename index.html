@@ -682,7 +682,7 @@ function renderFolder(reset){
   let h=`<div class="wrap">`;
   if(isRoot){
     if(role==='pm'&&(rootTab==='beidnir'||rootTab==='fyrirspurnir'))rootTab='verkefni';if(role!=='pm')fsLoad(false);const fsN=fsNy();
-    const bdN=bdItems?bdItems.filter(i=>['ny','tilbod'].includes(bdSt(i.id))).length:0;
+    const bdN=bdItems?bdItems.filter(i=>['ny','svarad','tilbod'].includes(bdSt(i.id))).length:0;
     h+=`<div class="tabs">${[['idag','Í dag'],['verkefni','Verkefni'],...(role==='pm'?[]:[['fyrirspurnir','Fyrirspurnir'+(fsN?' '+fsN:'')],['beidnir','Beiðnir'+(bdN?' '+bdN:'')]]),['timalina','Tímalína'],['punktar','Punktar']].map(([k,l])=>`<button data-rtab="${k}" class="${rootTab===k?'on':''}">${l}</button>`).join('')}</div>`;
     if(rootTab==='idag'||rootTab==='punktar'||rootTab==='timalina'||rootTab==='beidnir'||rootTab==='fyrirspurnir'){h+=rootTab==='idag'?dashHTML():rootTab==='timalina'?tlRootHTML():rootTab==='beidnir'?bdHTML():rootTab==='fyrirspurnir'?fsHTML():rootPinsHTML();v.innerHTML=h+'</div>';v.scrollTop=sc;if(focusQ){const q=$('#q');if(q){q.focus();q.setSelectionRange(sel,sel)}}return}
     h+=`<h2>Verkefni – ${esc(AR().dir)}</h2><div class="drive">☁️ ${esc(cfg.driveName)} › ${esc(CONFIG.rootFolder)} › ${esc(AR().dir)}</div>`;
@@ -1607,7 +1607,7 @@ $('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
 }));
 
 /* ---------------- verkbeiðnir: áður en verk verður að verkefni ---------------- */
-const BDS={ny:['Ný','#2563eb'],tilbod:['Tilboð sent','#d97706'],samthykkt:['Samþykkt','#16a34a'],hafnad:['Hafnað','#9ca3af']};
+const BDS={ny:['Ný','#2563eb'],svarad:['Beiðni svarað','#0891b2'],tilbod:['Tilboð sent','#d97706'],samthykkt:['Samþykkt','#16a34a'],hafnad:['Hafnað','#9ca3af']};
 let bdDir=null,bdItems=null,bdD=null,bdAt=0,bdBusy=false,bdFilt='opnar';
 const bdFile=()=>area+'.json';
 const isBd=()=>!!(bdDir&&trail.length>=2&&trail[1].id===bdDir.id);
@@ -1626,7 +1626,7 @@ function bdHTML(){
   if(!bdItems)return h+'<div class="empty"><span class="spin"></span><br>Sæki verkbeiðnir…</div>';
   const L=bdItems.map(i=>({id:i.id,name:i.name,r:bdRec(i.id),s:bdSt(i.id),at:Date.parse(i.createdDateTime)||0}));
   const done=Object.entries(bdD.items||{}).filter(([id,r])=>r.status==='samthykkt'&&r.projectId&&!bdItems.some(i=>i.id===id)).map(([id,r])=>({id,name:r.name||'',r,s:'samthykkt',pid:r.projectId,at:r.approvedAt||0}));
-  const all=[...L,...done],F={opnar:x=>x.s==='ny'||x.s==='tilbod',samthykkt:x=>x.s==='samthykkt',hafnad:x=>x.s==='hafnad',allar:()=>true};
+  const all=[...L,...done],F={opnar:x=>x.s==='ny'||x.s==='svarad'||x.s==='tilbod',samthykkt:x=>x.s==='samthykkt',hafnad:x=>x.s==='hafnad',allar:()=>true};
   const cnt=k=>all.filter(F[k]).length,vis=all.filter(F[bdFilt]||F.opnar).sort((a,b)=>(b.r.updatedAt||b.at)-(a.r.updatedAt||a.at));
   h+=`<div class="stfilt">${[['opnar','Opnar'],['samthykkt','Samþykktar'],['hafnad','Hafnaðar'],['allar','Allar']].map(([k,l])=>`<button data-bdf="${k}" class="${bdFilt===k?'on':''}">${l} ${cnt(k)}</button>`).join('')}</div>`;
   h+=vis.length?`<div class="card rows">${vis.map(x=>`<div class="row" ${x.pid?`data-bdp="${esc(x.pid)}"`:`data-bd="${esc(x.id)}"`}><div class="ico">${x.pid?'🏗️':'📝'}</div><div class="grow"><b>${esc(x.name)}</b><small>${esc([x.r.cust,x.r.phone].filter(Boolean).join(' · ')||'Enginn viðskiptavinur skráður')}${x.pid?' · komið í Verkefni':''}</small></div>${bdPill(x.s)}</div>`).join('')}</div>`
