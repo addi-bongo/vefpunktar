@@ -194,6 +194,9 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .stchip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
 .fsav{width:38px;height:38px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
 .fsb{display:inline-block;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;flex:none;line-height:1.3}
+.ptsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 0}.ptsum>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}.ptsum span{display:block;font-size:11.5px;color:var(--mut);font-weight:600}.ptsum b{display:block;font-size:20px;line-height:1.2}.ptsum small{font-size:11px;color:var(--mut)}
+.ptbar{height:5px;background:#eef0f3;border-radius:3px;margin-top:5px;overflow:hidden}.ptbar i{display:block;height:100%;background:var(--acc)}
+@media(max-width:420px){.ptsum b{font-size:17px}}
 .stfilt{display:flex;gap:6px;overflow-x:auto;margin:0 0 10px;padding-bottom:2px}
 .stfilt button{flex:none;border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;color:var(--mut)}
 .stfilt button.on{background:#141414;color:#fff;border-color:#141414}
@@ -693,12 +696,13 @@ function renderFolder(reset){
     return v.innerHTML=h+'</div>';
   }
   h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}${trail.length===2&&!isBd()&&folderTab==='skjol'?vkHTML(f.id):''}${trail.length===3&&isBd()?bdBarHTML(f.id):''}
-  <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button>${trail.length===2?`<button data-tab="dagbok" class="${folderTab==='dagbok'?'on':''}">Dagbók</button><button data-tab="efni" class="${folderTab==='efni'?'on':''}">Efni</button><button data-tab="timalina" class="${folderTab==='timalina'?'on':''}">Tímalína</button><button data-tab="gaedi" class="${folderTab==='gaedi'?'on':''}">Gæði</button>`:''}</div>`;
-  if(trail.length!==2&&(folderTab==='dagbok'||folderTab==='efni'||folderTab==='timalina'||folderTab==='gaedi'))folderTab='skjol';
+  <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button>${trail.length===2?`<button data-tab="dagbok" class="${folderTab==='dagbok'?'on':''}">Dagbók</button><button data-tab="efni" class="${folderTab==='efni'?'on':''}">Efni</button><button data-tab="timalina" class="${folderTab==='timalina'?'on':''}">Tímalína</button><button data-tab="gaedi" class="${folderTab==='gaedi'?'on':''}">Gæði</button><button data-tab="timar" class="${folderTab==='timar'?'on':''}">Tímar</button>`:''}</div>`;
+  if(trail.length!==2&&(folderTab==='dagbok'||folderTab==='efni'||folderTab==='timalina'||folderTab==='gaedi'||folderTab==='timar'))folderTab='skjol';
   if(folderTab==='dagbok')h+=dagbokHTML(f);
   else if(folderTab==='timalina')h+=tlProjHTML(f);
   else if(folderTab==='efni')h+=efniHTML(f);
   else if(folderTab==='gaedi')h+=gaediHTML(f);
+  else if(folderTab==='timar')h+=ptHTML(f);
   else if(folderTab==='skjol'){
     h+=`<h3>Möppur</h3><div class="card rows">${subs.map(s=>`<div class="row" data-folder="${esc(s.id)}"><div class="ico">📁</div><div class="grow"><b>${esc(s.name)}</b><small>${s.folder.childCount} atriði</small></div><span class="chev">›</span></div>`).join('')}<div class="addrow" data-act="newfolder">＋ Ný mappa</div></div>
     <h3>Teikningar og myndir</h3>`;
@@ -836,7 +840,7 @@ $('#view').addEventListener('click',safe(async e=>{
   if(el=t.closest('[data-pk]')){filt.k=el.dataset.pk;return renderFolder(false)}
   if(el=t.closest('[data-person]'))return editPerson(el.dataset.person);
   if(el=t.closest('[data-sheet]'))return openSheet(items.find(i=>i.id===el.dataset.sheet));
-  if(el=t.closest('[data-tab]')){folderTab=el.dataset.tab;if(folderTab==='punktar')allScAt=0;if(folderTab==='dagbok'||folderTab==='efni'||folderTab==='gaedi')loadProj(folderTab,curFolder().id,true);if(folderTab==='gaedi'){qaOpen=null;qaMeet=null}if(folderTab==='timalina')tlLoad(true);return renderFolder(true)}
+  if(el=t.closest('[data-tab]')){folderTab=el.dataset.tab;if(folderTab==='timar')ptD=null;if(folderTab==='punktar')allScAt=0;if(folderTab==='dagbok'||folderTab==='efni'||folderTab==='gaedi')loadProj(folderTab,curFolder().id,true);if(folderTab==='gaedi'){qaOpen=null;qaMeet=null}if(folderTab==='timalina')tlLoad(true);return renderFolder(true)}
   if(el=t.closest('[data-filt]')){filt.st=el.dataset.filt;return renderFolder(false)}
   if(el=t.closest('[data-pinrow]')){const it=await gj(`${D()}/items/${el.dataset.fid}`);const p=SC.get(el.dataset.fid).d.pins[el.dataset.pinrow];return openSheet(it,p&&p.page,el.dataset.pinrow)}
   if(el=t.closest('[data-act]')){const a=el.dataset.act;if(a==='newfolder')newFolder();if(a==='upload')pickSheets();if(a==='newperson')editPerson(null)}
@@ -1604,6 +1608,39 @@ $('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
   if(el=t.closest('[data-fsf]')){fsFilt=el.dataset.fsf;return renderFolder(false)}
   if(el=t.closest('[data-fss]')){fsSrcF=el.dataset.fss;return renderFolder(false)}
   if(t.closest('[data-fsnew]'))return fsNew();
+}));
+
+/* ---------------- samantekt tíma á verkefni ---------------- */
+let ptD=null,ptBusy=false,ptAppr=false;
+async function ptLoad(pid){if(ptBusy)return;ptBusy=true;
+  try{await tDirEnsure();const files=(await children(tDir.id)).filter(i=>i.file&&/^faerslur-\d{4}-\d{2}\.json$/.test(i.name));
+    await pool(files,6,async it=>{const m=it.name.slice(9,16);try{const r=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});const x=await r.json();tMonths.set(m,(x&&x.entries)||{})}catch(e){}});
+    ptD={pid,at:Date.now()}}
+  catch(e){if(e instanceof AuthErr)return needLogin();ptD={pid,at:Date.now(),err:e.message}}
+  finally{ptBusy=false;if(view==='folder'&&trail.length===2&&folderTab==='timar')renderFolder(false)}}
+function ptHTML(f){
+  if(!ptD||ptD.pid!==f.id){ptLoad(f.id);return'<div class="empty"><span class="spin"></span><br>Sæki tímaskráningar verksins…</div>'}
+  if(ptD.err)return`<div class="empty"><b>Gat ekki sótt tíma</b>${esc(ptD.err)}</div>`;
+  const now=Date.now(),L0=tAll().filter(e=>e.pid===f.id),rej=L0.filter(e=>e.status==='hafnad'),L=L0.filter(e=>e.status!=='hafnad'&&(!ptAppr||e.status==='samthykkt'));
+  if(!L0.length)return'<div class="empty"><b>Engar tímaskráningar á þessu verki</b>Tímar birtast hér þegar starfsmenn stimpla sig inn á verkið.</div>';
+  const tot=L.reduce((s,e)=>s+tWorked(e,now),0),ap=L.filter(e=>e.status==='samthykkt').reduce((s,e)=>s+tWorked(e,now),0),open=L.filter(e=>!e.end).length,pend=L.filter(e=>e.end&&e.status!=='samthykkt').length;
+  const grp=key=>{const m=new Map();for(const e of L){const k=key(e)||'—';const o=m.get(k)||{k,ms:0,n:0,d:new Set()};o.ms+=tWorked(e,now);o.n++;o.d.add(tDay(e.start));m.set(k,o)}return[...m.values()].sort((a,b)=>b.ms-a.ms)};
+  const W=grp(e=>e.wname+(e.wco?' · '+e.wco:'')),T=grp(e=>e.task||'Án verkþáttar'),M=grp(e=>tMk(e.start)).sort((a,b)=>a.k.localeCompare(b.k));
+  const days=new Set(L.map(e=>tDay(e.start))),first=L.length?Math.min(...L.map(e=>e.start)):0,last=L.length?Math.max(...L.map(e=>e.end||e.start)):0;
+  const mLbl=k=>{const[y,m]=k.split('-');return tML[+m-1]+' '+y};
+  const tbl=(arr,lab,fk)=>`<h3>${lab}</h3><div class="card rows">${arr.map(o=>`<div class="row" style="cursor:default"><div class="grow"><b>${esc(fk?fk(o.k):o.k)}</b><small>${o.n} skráning${o.n===1?'':'ar'} · ${o.d.size} ${o.d.size===1?'dagur':'dagar'}</small><div class="ptbar"><i style="width:${tot?Math.max(2,Math.round(o.ms/tot*100)):0}%"></i></div></div><b style="white-space:nowrap">${tH(o.ms)} klst</b></div>`).join('')}</div>`;
+  let h=`<div class="ptsum"><div><span>Samtals</span><b>${tH(tot)}</b><small>klst</small></div><div><span>Dagar</span><b>${days.size}</b></div><div><span>Starfsmenn</span><b>${W.length}</b></div><div><span>Samþykkt</span><b>${tH(ap)}</b><small>klst</small></div></div>
+  <div class="dmut" style="font-size:13px;margin:8px 0 4px">${L.length?tDate(first)+' – '+tDate(last):''}${pend?` · <b style="color:#b45309">${pend} óyfirfarnar</b>`:''}${open?` · <b style="color:#15803d">${open} í vinnu núna</b>`:''}${rej.length?` · ${rej.length} hafnaðar (ekki taldar)`:''}</div>
+  <div class="stfilt" style="margin-top:8px"><button data-ptap="0" class="${!ptAppr?'on':''}">Allir tímar</button><button data-ptap="1" class="${ptAppr?'on':''}">Aðeins samþykktir</button></div>
+  <div class="tbar" style="margin:4px 0 6px"><button class="btn ghost" data-ptx="dsk">📄 Dagskýrslur</button><button class="btn ghost" data-ptx="csv">⬇ Excel (CSV)</button><button class="btn ghost" data-ptx="open">⏱ Opna í tímaskráningu</button></div>`;
+  if(!L.length)return h+'<div class="empty">Engir samþykktir tímar enn.</div>';
+  return h+tbl(W,'Eftir starfsmönnum')+tbl(T,'Eftir verkþáttum')+tbl(M,'Eftir mánuðum',mLbl);
+}
+function ptRange(f){const L=tAll().filter(e=>e.pid===f.id&&e.status!=='hafnad');if(!L.length)return false;tMode='timabil';tFrom=isoDay(Math.min(...L.map(e=>e.start)));tTo=isoDay(Math.max(...L.map(e=>e.end||e.start)));tFp=f.id;tFw='';return true}
+$('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
+  if(el=t.closest('[data-ptap]')){ptAppr=el.dataset.ptap==='1';return renderFolder(false)}
+  if(el=t.closest('[data-ptx]')){const f=curFolder(),a=el.dataset.ptx;if(!ptRange(f))return toast('Engar skráningar á verkinu');
+    if(a==='csv')return tCsv();if(a==='dsk')return tDagskyrsla();if(a==='open')return openTimar()}
 }));
 
 /* ---------------- verkbeiðnir: áður en verk verður að verkefni ---------------- */
