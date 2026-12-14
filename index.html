@@ -859,7 +859,7 @@ $('#menu').onclick=()=>{
   if(view==='sheet'&&curSheet){L.push({label:'🔗 Senda viðskiptavini tengil',fn:createShare});const sh=Object.entries((SC.get(curSheet.id)||{d:{}}).d.shares||{}).filter(([,x])=>x.active!==false);if(sh.length)L.push({label:`🔗 Tenglar á teikningu (${sh.length})`,fn:manageShares})}
   if(view==='sheet'&&curSheet){const s=scaleOf(),sv=((SC.get(curSheet.id)||{d:{}}).d.custSvor||[]);
     if(sv.length)L.push({label:`💬 Svör viðskiptavina (${sv.length})`,fn:showSvor});
-    L.push({label:'📐 Kvörðun: '+(s?s.how:'engin'),fn:calibrate},{label:'📋 Gluggalisti með málum',fn:showMalList},...(isVk()?[{label:'🖨 Verkpunktaskýrsla (vistast í „Verkpunkta Skýrslur“)',fn:repPunktar}]:[]))}
+    L.push({label:'📐 Kvörðun: '+(s?s.how:'engin'),fn:calibrate},{label:'📋 Gluggalisti með málum',fn:showMalList},...(isVk()?[{label:'🤖 Setja punkta á glugga og hurðir',fn:safe(aiDetect)},...(aiUntouched().length?[{label:`↺ Fjarlægja sjálfvirka punkta (${aiUntouched().length})`,fn:safe(aiUndo)}]:[])]:[]),...(isVk()?[{label:'🖨 Verkpunktaskýrsla (vistast í „Verkpunkta Skýrslur“)',fn:repPunktar}]:[]))}
   if(view==='sheet'&&curSheet)L.push({label:'🏷 Flokkur: '+(catOf(curSheet.id)||'enginn'),fn:()=>editCat(curSheet)},{label:'↗ Opna skrána í OneDrive',fn:()=>window.open(curSheet.webUrl,'_blank')},{label:'🗑 Eyða teikningu',danger:true,fn:deleteSheet});
   if(view==='timar')L.push({label:'↻ Uppfæra',fn:tReload});
   if(view!=='timar')L.push({label:'⏱ Tímaskráning starfsmanna',fn:openTimar});
@@ -867,6 +867,38 @@ $('#menu').onclick=()=>{
   L.push({label:'☁️ Skipta um geymslu ('+cfg.driveName+')',fn:pickDrive},{label:'⎋ Skrá út ('+(me.name||me.email)+')',fn:logout});
   actions(L);
 };
+/* ---------------- sjálfvirkir punktar á glugga og hurðir (gervigreind á /api/greina-glugga) ---------------- */
+async function aiTiles(img){
+  const im=await loadImg(img.url),W=im.naturalWidth,H=im.naturalHeight,nx=Math.min(3,Math.max(1,Math.ceil(W/1500))),ny=Math.min(3,Math.max(1,Math.ceil(H/1500))),ov=.08,L=[];
+  for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const tw=W/nx,th=H/ny,x0=Math.max(0,i*tw-tw*ov),y0=Math.max(0,j*th-th*ov),x1=Math.min(W,(i+1)*tw+tw*ov),y1=Math.min(H,(j+1)*th+th*ov);
+    const sw=x1-x0,sh=y1-y0,k=Math.min(1,1568/Math.max(sw,sh)),c=document.createElement('canvas');c.width=Math.round(sw*k);c.height=Math.round(sh*k);const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,x0,y0,sw,sh,0,0,c.width,c.height);
+    L.push({x0:x0/W,y0:y0/H,w:sw/W,h:sh/H,data:c.toDataURL('image/jpeg',.85).split(',')[1]})}
+  return L}
+async function aiDetect(){
+  if(!curSheet)return;const it=curSheet,pg=page;
+  if(!await ask({title:'Setja punkta á glugga og hurðir',text:'Teikningin er send í gervigreindargreiningu sem finnur glugga og hurðir og leggur til punkta. Það tekur oftast 10–60 sekúndur. Farðu yfir punktana á eftir – greiningin getur misst af eða ruglast.',ok:'Greina'}))return;
+  toast('Undirbý teikningu…',60000);
+  const img=await pageImage(it,pg),tiles=await aiTiles(img),tk=await getToken();let done=0;const errs=[],found=[];
+  toast(`Greini teikningu… 0/${tiles.length}`,90000);
+  await pool(tiles,3,async t=>{try{const r=await fetch('/api/greina-glugga',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+tk},body:JSON.stringify({image:t.data,media_type:'image/jpeg'})});const j=await r.json().catch(()=>({}));
+      if(!r.ok)errs.push(j.error||('Villa '+r.status));else for(const q of j.items||[])found.push({type:q.type==='door'?'door':'window',label:q.label||'',x:t.x0+(+q.x||0)*t.w,y:t.y0+(+q.y||0)*t.h})}
+    catch(e){errs.push(e.message)}finally{done++;toast(`Greini teikningu… ${done}/${tiles.length}`,90000)}});
+  if(curSheet!==it||page!==pg)return;
+  if(!found.length)return toast(errs.length?'Greining mistókst: '+errs[0]:'Engir gluggar eða hurðir fundust',7000);
+  const ar=img.w/img.h,dist=(a,b)=>Math.hypot((a.x-b.x)*ar,a.y-b.y),TH=.012,M=[];
+  for(const f of found){const m=M.find(o=>o.type===f.type&&dist(o,f)<TH);if(m){m.x=(m.x*m.k+f.x)/(m.k+1);m.y=(m.y*m.k+f.y)/(m.k+1);m.k++;if(!m.label&&f.label)m.label=f.label}else M.push({...f,k:1})}
+  const ex=sheetPins().map(([,p])=>p),NEW=M.filter(f=>f.x>=0&&f.x<=1&&f.y>=0&&f.y<=1&&!ex.some(p=>dist(p,f)<TH)),nw=NEW.filter(f=>f.type==='window').length,nd=NEW.length-nw,skip=M.length-NEW.length;
+  if(!NEW.length)return toast('Allir fundnir gluggar og hurðir eru þegar með punkt',5000);
+  if(!await ask({title:'Bæta við punktum?',text:`Fann ${nw} glugga og ${nd} hurð${nd===1?'':'ir'}${skip?` (${skip} sleppt – punktur þegar þar)`:''}.${errs.length?` Ath: ${errs.length} hluta teikningarinnar tókst ekki að greina.`:''} Punktana má færa, breyta eða fjarlægja alla í einu úr valmyndinni.`,ok:`Bæta við ${NEW.length} punktum`}))return;
+  const rec=SC.get(it.id);stamp(rec,it);let n=livePins(rec.d).filter(([,p])=>(p.page||1)===pg).reduce((m,[,p])=>Math.max(m,p.n||0),0);const now=Date.now(),batch=uid();
+  NEW.sort((a,b)=>a.y-b.y||a.x-b.x);
+  for(const f of NEW)rec.d.pins[uid()]={n:++n,page:pg,x:f.x,y:f.y,title:f.label||(f.type==='door'?'Hurð':'Gluggi'),desc:'',status:'opid',assignee:'',due:'',photos:[],wKind:f.type==='door'?'hurd':'gluggi',ai:batch,createdAt:now,updatedAt:now,createdBy:me.name||me.email};
+  touch(it.id);renderPins();updateVbar();toast(`${NEW.length} punktum bætt við`,4000)}
+const aiUntouched=()=>{const rec=curSheet&&SC.get(curSheet.id);return rec?livePins(rec.d).filter(([,p])=>p.ai&&(p.page||1)===page&&p.updatedAt===p.createdAt):[]};
+async function aiUndo(){const L=aiUntouched();if(!L.length)return toast('Engir óbreyttir sjálfvirkir punktar');
+  if(!await ask({title:'Fjarlægja sjálfvirka punkta?',text:`${L.length} sjálfvirkir punktar sem enginn hefur breytt verða fjarlægðir. Punktar sem búið er að færa eða breyta haldast.`,ok:'Fjarlægja',danger:true}))return;
+  const rec=SC.get(curSheet.id);stamp(rec,curSheet);const now=Date.now();for(const[id]of L)rec.d.pins[id]={...rec.d.pins[id],deleted:true,updatedAt:now+1,updatedBy:me.name||me.email};touch(curSheet.id);renderPins();updateVbar();toast('Fjarlægt')}
+
 /* ---------------- deiling til viðskiptavina (/g/<token>) ---------------- */
 const SHARE_DIR='deilingar';
 function newToken(){const a='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789',b=new Uint8Array(24);crypto.getRandomValues(b);return Array.from(b,x=>a[x%a.length]).join('')}
