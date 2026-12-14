@@ -47,7 +47,7 @@ module.exports = async function (context, req) {
     // 3) Claude
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: { "x-api-key": process.env.ANTHROPIC_API_KEY, "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      headers: { "x-api-key": String(process.env.ANTHROPIC_API_KEY).trim(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         model: MODEL, max_tokens: 3000,
         messages: [{ role: "user", content: [
@@ -68,6 +68,6 @@ module.exports = async function (context, req) {
     context.res = json(200, { items });
   } catch (e) {
     context.log.error && context.log.error(e);
-    context.res = json(500, { error: "Villa við greiningu", kodi: String((e && e.message) || e).slice(0, 120) });
+    context.res = json(500, { error: "Villa við greiningu", kodi: (String((e && e.message) || e) + (e && e.cause ? " / " + String(e.cause.message || e.cause) : "")).slice(0, 200) });
   }
 };
