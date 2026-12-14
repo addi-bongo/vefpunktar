@@ -26,7 +26,10 @@ module.exports = async function (context, req) {
     if (!process.env.ANTHROPIC_API_KEY) { context.res = json(503, { error: "Greining er ekki uppsett (ANTHROPIC_API_KEY vantar í stillingar)." }); return; }
 
     // 1) Er notandinn innskráður hjá Armaþingi?
-    const auth = (req.headers && (req.headers.authorization || req.headers.Authorization)) || "";
+    // Azure Static Web Apps getur skipt út Authorization-hausnum, því sendir appið lykilinn líka í X-Graph-Token
+    const h = req.headers || {};
+    const xt = h["x-graph-token"] || h["X-Graph-Token"] || "";
+    const auth = xt ? "Bearer " + xt : (h.authorization || h.Authorization || "");
     if (!/^Bearer\s+\S+/.test(auth)) { context.res = json(401, { error: "Vantar innskráningu" }); return; }
     const me = await fetch("https://graph.microsoft.com/v1.0/me?$select=mail,userPrincipalName", { headers: { Authorization: auth } });
     if (!me.ok) { context.res = json(401, { error: "Innskráning ógild" }); return; }
