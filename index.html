@@ -881,7 +881,7 @@ async function aiDetect(){
   const img=await pageImage(it,pg),tiles=await aiTiles(img),tk=await getToken();let done=0;const errs=[],found=[];
   toast(`Greini teikningu… 0/${tiles.length}`,90000);
   await pool(tiles,3,async t=>{try{const r=await fetch('/api/greina-glugga',{method:'POST',headers:{'Content-Type':'application/json','X-Graph-Token':tk},body:JSON.stringify({image:t.data,media_type:'image/jpeg'})});const j=await r.json().catch(()=>({}));
-      if(!r.ok)errs.push(j.error||('Villa '+r.status));else for(const q of j.items||[])found.push({type:q.type==='door'?'door':'window',label:q.label||'',x:t.x0+(+q.x||0)*t.w,y:t.y0+(+q.y||0)*t.h})}
+      if(!r.ok)errs.push((j.error||('Villa '+r.status))+(j.kodi?' ('+j.kodi+')':''));else for(const q of j.items||[])found.push({type:q.type==='door'?'door':'window',label:q.label||'',x:t.x0+(+q.x||0)*t.w,y:t.y0+(+q.y||0)*t.h})}
     catch(e){errs.push(e.message)}finally{done++;toast(`Greini teikningu… ${done}/${tiles.length}`,90000)}});
   if(curSheet!==it||page!==pg)return;
   if(!found.length)return toast(errs.length?'Greining mistókst: '+errs[0]:'Engir gluggar eða hurðir fundust',7000);
