@@ -47,7 +47,7 @@ module.exports = async function (context, req) {
     // 3) Claude
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
-      headers: { "x-api-key": String(process.env.ANTHROPIC_API_KEY).trim(), "anthropic-version": "2023-06-01", "content-type": "application/json" },
+      headers: { "x-api-key": String(process.env.ANTHROPIC_API_KEY).replace(/[^\x21-\x7e]/g, "").replace(/^["']+|["']+$/g, ""), "anthropic-version": "2023-06-01", "content-type": "application/json" },
       body: JSON.stringify({
         model: MODEL, max_tokens: 3000,
         messages: [{ role: "user", content: [
