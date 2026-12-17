@@ -1566,6 +1566,21 @@ const FS_SEED={verktakar:{
  'fb-20261211-1014-linda':{name:'Linda Sóley Liu',phone:'+354 663 6999',email:'icelandtour1@gmail.com',address:'',postcode:'109',city:'',work:'Hvort tveggja / annað',notes:'',status:'ny',source:'Facebook-auglýsing',createdAt:1796984040000},
  'fb-20261211-1018-johann':{name:'Jóhann Friðrik Haraldsson',phone:'+354 665 8805',email:'johannfridrik@hotmail.com',address:'',postcode:'108',city:'',work:'Hvort tveggja / annað',notes:'',status:'ny',source:'Facebook-auglýsing',createdAt:1796984280000}}};
 let fsD=null,fsAt=0,fsBusy=false,fsFilt='active',fsSrcF='',openFsId=null,fsT=null;const fsPend={};
+/* beiðnir af vefnum (Wix-eyðublaðið „Fá verðtilboð“) – sóttar sjálfkrafa um /api/wix-beidnir */
+const FS_WIXSEED={"wix-23b46ffe-86dc-4b32-9d18-568d69d1215f":{"name":"Róbert","phone":"+3548430086","email":"robert@arnarlax.is","address":"Urðargata 6","postcode":"450","city":"Patreksfirði","work":"Gluggaskipti · Viðhald","notes":"Lýsing: Öll neðrihæðin\nTegund verks: Viðhald\nGerð glugga: Timbur\nFyrirtæki: Arnarlax","source":"Vefsíða (Fá verðtilboð)","createdAt":1797503722959,"wixId":"23b46ffe-86dc-4b32-9d18-568d69d1215f","company":"Arnarlax","status":"ny"},"wix-9f01c48e-e148-48a3-b460-e61b272ec939":{"name":"Róbert","phone":"+3548430086","email":"robert@arnarlax.is","address":"Aðalstræti 31","postcode":"450","city":"Patreksfirði","work":"Gluggaskipti · Viðhald","notes":"Lýsing: Allir gluggar í húsinu\nTegund verks: Viðhald\nGerð glugga: Timbur\nFyrirtæki: Arnarlax","source":"Vefsíða (Fá verðtilboð)","createdAt":1797503677554,"wixId":"9f01c48e-e148-48a3-b460-e61b272ec939","company":"Arnarlax","status":"ny"},"wix-429f2357-66d3-4e5b-a80e-2f80e5486834":{"name":"Addi","phone":"+3548467705","email":"arnbjorn@armathing.is","address":"Norðurbrún 1","postcode":"","city":"","work":"Gluggaskipti · Viðhald","notes":"Lýsing: Vantar að fá tilboð í nokkra glugga sem farið er að sjá á\nTegund verks: Viðhald\nFyrirtæki: Armaþing.ehf","source":"Vefsíða (Fá verðtilboð)","createdAt":1794575546256,"wixId":"429f2357-66d3-4e5b-a80e-2f80e5486834","company":"Armaþing.ehf","status":"ny"},"wix-e1123ebc-4b6d-40db-b259-36c760b3b84d":{"name":"Róbert","phone":"+3548430086","email":"robert@arnarlax.is","address":"Logafold 109","postcode":"","city":"","work":"Gluggaskipti · Viðhald","notes":"Lýsing: Skipta\nTegund verks: Viðhald\nFyrirtæki: Robbi Benn Arbj.dóttir","source":"Vefsíða (Fá verðtilboð)","createdAt":1793561780741,"wixId":"e1123ebc-4b6d-40db-b259-36c760b3b84d","company":"Robbi Benn Arbj.dóttir","status":"ny"},"wix-64e36454-0eb1-42f3-ac56-76591440a0e8":{"name":"Arnbjörn","phone":"+3548467705","email":"arnbjorn@arnathing.is","address":"Logafold 109","postcode":"","city":"","work":"Glerskipti · Viðhald","notes":"Lýsing: Glerskipti\nTegund verks: Viðhald","source":"Vefsíða (Fá verðtilboð)","createdAt":1793561623075,"wixId":"64e36454-0eb1-42f3-ac56-76591440a0e8","company":"","status":"ny"}};
+let fsWixAt=0,fsWixSt='';
+const fsWixItem=x=>({name:x.name||'',phone:x.phone||'',email:x.email||'',address:x.address||'',postcode:x.postcode||'',city:x.city||'',work:x.work||'',notes:x.notes||'',source:x.source||'Vefsíða',company:x.company||'',status:'ny',createdAt:x.createdAt||Date.now(),wixId:x.wixId});
+async function fsWixSync(){
+  if(role==='pm'||Date.now()-fsWixAt<5*60e3)return;fsWixAt=Date.now();const a=area;
+  try{const tk=await getToken(),r=await fetch('/api/wix-beidnir',{headers:{'X-Graph-Token':tk}}),j=await r.json().catch(()=>({}));
+    if(!r.ok){fsWixSt=j.ekkiUppsett?'off':(j.error||('Villa '+r.status));if(rootTab==='fyrirspurnir')fsRe();return}
+    fsWixSt='ok';const have=(fsD&&fsD.items)||{},nyjar=(j.items||[]).filter(x=>x.wixId&&x.area===a&&!have['wix-'+x.wixId]);
+    if(!nyjar.length||a!==area)return;
+    const n=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};for(const x of nyjar){const id='wix-'+x.wixId;if(!q.items[id])q.items[id]=fsWixItem(x)}return q},fsInit);
+    if(a!==area)return;fsD=n;fsD.items=fsD.items||{};if(view==='folder'&&trail.length===1)renderFolder(false);
+    toast(nyjar.length===1?'1 ný beiðni af vefnum komin í Fyrirspurnir':`${nyjar.length} nýjar beiðnir af vefnum komnar í Fyrirspurnir`,5000)}
+  catch(e){if(e instanceof AuthErr)return;fsWixSt=e.message}}
+
 const fsFile=()=>area+'.json';
 const fsInit=()=>({v:1,items:{}});
 const fsRe=()=>{if(view==='folder'&&trail.length===1&&rootTab==='fyrirspurnir')renderFolder(false)};
@@ -1573,7 +1588,8 @@ const fsNy=()=>fsD?Object.values(fsD.items).filter(l=>!l.deleted&&(l.status||'ny
 function fsLoad(force){if(fsBusy||(!force&&fsAt&&Date.now()-fsAt<60000))return;fsBusy=true;const a=area,first=!fsAt;
   (async()=>{const r=await jRead('fyrirspurnir',fsFile());let x=(r&&r.d)||null;const seed=FS_SEED[a];
     if(seed&&!(x&&x.seeded))x=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};if(!q.seeded){for(const[id,v]of Object.entries(seed))if(!q.items[id])q.items[id]={...v};q.seeded=true}return q},fsInit);
-    if(a!==area)return;fsD=x||fsInit();fsD.items=fsD.items||{};fsAt=Date.now()})()
+    if(a==='verktakar'&&!(x&&x.wixSeed1))x=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};if(!q.wixSeed1){for(const[id,v]of Object.entries(FS_WIXSEED))if(!q.items[id])q.items[id]={...v};q.wixSeed1=true}return q},fsInit);
+    if(a!==area)return;fsD=x||fsInit();fsD.items=fsD.items||{};fsAt=Date.now();fsWixSync()})()
   .catch(e=>{if(e instanceof AuthErr)return needLogin();toast('Fyrirspurnir: '+e.message,5000)})
   .finally(()=>{fsBusy=false;if(view==='folder'&&trail.length===1&&(rootTab==='fyrirspurnir'||first))renderFolder(false);if(openFsId&&$('#panel').dataset.mode==='fs')fsPanel(false)})}
 async function fsSave(id,ch){const n=await jUpdate('fyrirspurnir',fsFile(),q=>{q.items=q.items||{};q.items[id]={...(q.items[id]||{}),...ch,updatedAt:Date.now(),updatedBy:me.name||me.email};return q},fsInit);fsD=n;fsD.items=fsD.items||{};fsAt=Date.now()}
@@ -1585,6 +1601,7 @@ function fsRow(id,l){const st=FST[l.status]||FST.ny,w=fsWhere(l);
 function fsHTML(){
   fsLoad(false);
   let h=`<h2>Fyrirspurnir – ${esc(AR().dir)}</h2><p class="dmut" style="margin:0 0 10px;font-size:13px">Fyrstu samskipti við mögulega viðskiptavini. Hringdu, merktu stöðu og gerðu að verkbeiðni – eða stofnaðu verkefni beint.</p>`;
+  if(role==='admin'&&fsWixSt&&fsWixSt!=='ok')h+=`<div class="dmut" style="font-size:12.5px;margin:-4px 0 10px;padding:8px 10px;background:#fff7e0;border:1px solid #f5d27a;border-radius:10px">🌐 ${fsWixSt==='off'?'Beiðnir af vefnum (Fá verðtilboð) koma sjálfkrafa inn þegar Wix-tengingin er uppsett (WIX_API_KEY í Azure).':'Gat ekki sótt beiðnir af vefnum: '+esc(fsWixSt)}</div>`;
   if(!fsD)return h+'<div class="empty"><span class="spin"></span><br>Sæki fyrirspurnir…</div>';
   const all=Object.entries(fsD.items).filter(([,l])=>!l.deleted).sort((a,b)=>(b[1].createdAt||0)-(a[1].createdAt||0));
   const F={active:l=>!['verk','hafnad'].includes(l.status||'ny'),ny:l=>(l.status||'ny')==='ny',verk:l=>l.status==='verk',hafnad:l=>l.status==='hafnad',allar:()=>true};
