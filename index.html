@@ -1862,13 +1862,44 @@ const tDate=t=>{const d=new Date(t);return `${d.getDate()}.${d.getMonth()+1}.${d
 const tKm=m=>m<1000?m+' m':(m/1000).toFixed(1).replace('.',',')+' km';
 const tMap=l=>`https://maps.google.com/?q=${l.lat},${l.lng}`;
 function tWhere(d,radius,l){if(!l)return'<span class="tchip" title="Engin staðsetning">? staðs.</span>';if(d==null)return`<a class="tchip" href="${tMap(l)}" target="_blank" rel="noopener" title="Verkefnið hefur enga staðsetningu">📍</a>`;const ok=d<=(radius||200);return`<a class="tchip ${ok?'ok':'warn'}" href="${tMap(l)}" target="_blank" rel="noopener">${ok?'✓ á staðnum':'⚠ '+tKm(d)}</a>`}
-const tProjAll=()=>[...tProjects.map(p=>({id:p.id,name:p.name})),{id:'annad',name:'Annað'}];
+const tProjAll=()=>[...tProjects.map(p=>({id:p.id,name:p.name})),...tTpList().filter(p=>!p.hidden),{id:'annad',name:'Annað'}];
+/* verkkaupar og tímaverkefni – aðeins í tímaskráningu, óháð möppum í SharePoint */
+let tFc='';
+const tTpList=()=>Object.entries(tSt.tproj||{}).filter(([,p])=>p&&!p.deleted).map(([id,p])=>({id,name:p.name,cust:p.cust||'',hidden:!!p.hidden,tp:true})).sort((x,y)=>x.name.localeCompare(y.name,'is'));
+const tCusts=()=>Object.entries(tSt.customers||{}).filter(([,c])=>c&&!c.deleted).sort((x,y)=>(x[1].name||'').localeCompare(y[1].name||'','is'));
+const tCustOf=pid=>((tSt.tproj||{})[pid]||{}).cust||((tSt.projects||{})[pid]||{}).cust||'';
+const tCustName=pid=>{const c=(tSt.customers||{})[tCustOf(pid)];return c&&!c.deleted?c.name:''};
+const TCF=[['name','Nafn verkkaupa',''],['kt','Kennitala','000000-0000'],['phone','Sími',''],['email','Netfang',''],['address','Heimilisfang',''],['contact','Tengiliður','Nafn og sími'],['note','Athugasemd','t.d. reikningur sendist á …']];
+async function tCustEdit(id){const c=id?(tSt.customers||{})[id]||{}:{};
+  const v=await ask({title:id?'Breyta verkkaupa':'Nýr verkkaupi',fields:TCF.map(([k,l,ph])=>({label:l,value:c[k]||'',ph,type:k==='email'?'email':k==='phone'?'tel':'text'})),ok:'Vista'});if(!v||!v[0])return null;
+  const nid=id||('c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5)),rec=Object.fromEntries(TCF.map(([k],i)=>[k,v[i]||'']));
+  await tUpdate('stillingar.json',d=>{d.customers=d.customers||{};d.customers[nid]={...(d.customers[nid]||{}),...rec,...(id?{}:{createdAt:Date.now(),createdBy:me.name||me.email}),updatedAt:Date.now()};return d},tStInit);await tReload();toast('Verkkaupi vistaður');return nid}
+function tPickCust(cur){const L=tCusts();return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};
+  actions([{label:'＋ Nýr verkkaupi',fn:async()=>{done=true;res(await tCustEdit(null))}},...L.map(([id,c])=>({label:(id===cur?'✓ ':'')+c.name,fn:()=>fin(id)})),...(cur?[{label:'✕ Enginn verkkaupi',danger:true,fn:()=>fin('')}]:[])]);
+  const iv=setInterval(()=>{if(!$('#dlg').classList.contains('open')){clearInterval(iv);setTimeout(()=>fin(undefined),60)}},200)})}
+async function tTpNew(){
+  const v=await ask({title:'Nýtt tímaverkefni',text:'Verkefni sem er aðeins í tímaskráningunni – það þarf ekki að vera til sem verkefni annars staðar í appinu. Starfsmenn sjá það í listanum þegar þeir stimpla sig inn.',fields:[{label:'Heiti verkefnis',ph:'t.d. Viðhald – Húsfélagið Laugavegi 5'}],ok:'Áfram'});if(!v||!v[0])return;
+  const cust=await tPickCust('');const id='tp-'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+  await tUpdate('stillingar.json',d=>{d.tproj=d.tproj||{};d.tproj[id]={name:v[0].slice(0,80),cust:cust||'',createdAt:Date.now(),createdBy:me.name||me.email};return d},tStInit);await tReload();toast('Tímaverkefni stofnað')}
+function tCustMenu(id){const c=(tSt.customers||{})[id];if(!c)return;const P=[...tProjects.filter(p=>tCustOf(p.id)===id),...tTpList().filter(p=>p.cust===id)];
+  actions([{label:'✏ Breyta upplýsingum',fn:()=>tCustEdit(id)},
+    {label:'⏱ Sýna tíma verkkaupans í Yfirliti',fn:()=>{tFc=id;tFp='';tTab='yfirlit';renderTimar()}},
+    c.phone?{label:'📞 Hringja '+c.phone,fn:()=>{location.href='tel:'+String(c.phone).replace(/\s/g,'')}}:null,
+    c.email?{label:'✉ Senda póst',fn:()=>{location.href='mailto:'+c.email}}:null,
+    {label:'🗑 Eyða verkkaupa',danger:true,fn:async()=>{if(!await ask({title:'Eyða verkkaupa?',text:`„${c.name}“ verður fjarlægður${P.length?` og tenging við ${P.length} verkefni rofin`:''}. Tímaskráningar haldast.`,ok:'Eyða',danger:true}))return;await tUpdate('stillingar.json',d=>{d.customers=d.customers||{};if(d.customers[id])d.customers[id].deleted=true;return d},tStInit);await tReload()}}].filter(Boolean))}
+function tKaupHTML(){
+  const L=tCusts(),[a,b]=tRange(),E=tAll().filter(e=>e.start>=a&&e.start<b&&e.status!=='hafnad'),now=Date.now();
+  let h=`<p style="color:var(--mut);font-size:14px;margin:0 0 10px">Verkkaupar sem tímar eru unnir fyrir. Tengdu þá við verkefni undir <b>Verkefni</b> – þá má sía tíma eftir verkkaupa og nafnið fer sjálfkrafa í „Unnið fyrir“ í dagskýrslum. Tímar: <b>${esc(tRangeLbl(a,b))}</b>.</p>`;
+  h+=L.length?`<div class="card rows">${L.map(([id,c])=>{const P=[...tProjects.filter(p=>tCustOf(p.id)===id),...tTpList().filter(p=>p.cust===id)],ms=E.filter(e=>tCustOf(e.pid)===id).reduce((s,e)=>s+tWorked(e,now),0);
+    return`<div class="row" data-tcust="${esc(id)}"><div class="ico">👤</div><div class="grow"><b>${esc(c.name)}</b><small>${esc([c.kt&&'kt. '+c.kt,c.phone,c.email].filter(Boolean).join(' · '))}${(c.kt||c.phone||c.email)?'<br>':''}${P.length?esc(P.map(p=>p.name).join(', ')):'Ekkert verkefni tengt'}</small></div><b style="white-space:nowrap">${tH(ms)} klst</b><span class="chev">›</span></div>`}).join('')}</div>`:'<div class="empty"><b>Engir verkkaupar enn</b>Bættu við verkkaupa og tengdu hann við verkefni.</div>';
+  return h+`<button class="btn fab" data-tact="newcust">＋ Nýr verkkaupi</button>`;
+}
 const tProjByName=n=>tProjAll().find(p=>p.name===n)||tAll().map(e=>({id:e.pid,name:e.pname})).find(p=>p.name===n);
-const tFilt=()=>{const[a,b]=tRange();return tAll().filter(e=>e.start>=a&&e.start<b&&(!tFw||e.wid===tFw)&&(!tFp||e.pid===tFp)&&(!pmAllow||pmAllow.has(e.pid)))};
+const tFilt=()=>{const[a,b]=tRange();return tAll().filter(e=>e.start>=a&&e.start<b&&(!tFw||e.wid===tFw)&&(!tFp||e.pid===tFp)&&(!tFc||tCustOf(e.pid)===tFc)&&(!pmAllow||pmAllow.has(e.pid)))};
 function renderTimar(){
   const v=$('#view'),sc=v.scrollTop;
-  let h=`<div class="wrap"><h2>Tímaskráning</h2><div class="tabs">${[['yfirlit','Yfirlit'],['starfsmenn','Notendur'],['verkefni','Verkstaðir']].map(([k,l])=>`<button data-tt="${k}" class="${tTab===k?'on':''}">${l}</button>`).join('')}</div>`;
-  h+=tTab==='yfirlit'?tYfirlitHTML():tTab==='starfsmenn'?tStarfsHTML():tVerkHTML();
+  let h=`<div class="wrap"><h2>Tímaskráning</h2><div class="tabs">${[['yfirlit','Yfirlit'],['starfsmenn','Notendur'],['verkefni','Verkefni'],['verkkaupar','Verkkaupar']].map(([k,l])=>`<button data-tt="${k}" class="${tTab===k?'on':''}">${l}</button>`).join('')}</div>`;
+  h+=tTab==='yfirlit'?tYfirlitHTML():tTab==='starfsmenn'?tStarfsHTML():tTab==='verkkaupar'?tKaupHTML():tVerkHTML();
   v.innerHTML=h+'</div>';v.scrollTop=sc;
 }
 function tRow(e,now){const br=tBreak(e,now),w=tWorked({...e,status:''},now),rj=e.status==='hafnad';
@@ -1880,7 +1911,7 @@ function tYfirlitHTML(){
   let h=`<div class="tbar"><button class="btn ghost" data-tnav="-1">‹</button><b style="flex:1;text-align:center">${esc(lbl)}</b><button class="btn ghost" data-tnav="1">›</button></div>
   <div class="tbar"><select data-tsel="mode">${[['vika','Vika'],['manudur','Mánuður'],['man3','3 mánuðir'],['ar','Ár'],['timabil','Velja tímabil…']].map(([v,l])=>`<option value="${v}"${(tMode===v||(v==='manudur'&&!['vika','man3','ar','timabil'].includes(tMode)))?' selected':''}>${l}</option>`).join('')}</select>${tMode==='timabil'?`<input type="date" data-tsel="from" value="${esc(tFrom)}" aria-label="Frá" style="max-width:150px"><input type="date" data-tsel="to" value="${esc(tTo)}" aria-label="Til" style="max-width:150px">`:''}
   <select data-tsel="w"><option value="">Allir starfsmenn</option>${Object.entries(W).filter(([,w])=>!w.deleted).sort((x,y)=>x[1].name.localeCompare(y[1].name,'is')).map(([id,w])=>`<option value="${esc(id)}"${tFw===id?' selected':''}>${esc(w.name)}</option>`).join('')}</select>
-  <select data-tsel="p"><option value="">Öll verkefni</option>${tProjAll().map(p=>`<option value="${esc(p.id)}"${tFp===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select></div>`;
+  <select data-tsel="p"><option value="">Öll verkefni</option>${tProjAll().map(p=>`<option value="${esc(p.id)}"${tFp===p.id?' selected':''}>${esc(p.name)}</option>`).join('')}</select>${tCusts().length||tFc?`<select data-tsel="c"><option value="">Allir verkkaupar</option>${tCusts().map(([id,c])=>`<option value="${esc(id)}"${tFc===id?' selected':''}>${esc(c.name)}</option>`).join('')}</select>`:''}</div>`;
   if(open.length)h+=`<h3>Í vinnu núna (${open.length})</h3><div class="card rows">${open.map(e=>tRow(e,now)).join('')}</div>`;
   const per={};for(const e of L){const k=e.wid;per[k]=per[k]||{n:e.wname,ms:0,c:0,pend:0};per[k].ms+=tWorked(e,now);per[k].c++;if(e.end&&e.status!=='samthykkt'&&e.status!=='hafnad')per[k].pend++}
   const pend=L.filter(e=>e.end&&e.status!=='samthykkt'&&e.status!=='hafnad').length;
@@ -1898,7 +1929,8 @@ function tStarfsHTML(){
   return`<div class="card rows" style="margin-bottom:12px"><div class="row" data-tgpsall="1"><div class="ico">📍</div><div class="grow"><b>Staðsetning við stimplun: ${tSt.gpsAll?'skilyrði fyrir alla':'valfrjáls'}</b><small>${tSt.gpsAll?'Ekki er hægt að stimpla sig inn eða út án GPS-staðsetningar. Verkstjórar og þeir sem eru undanþegnir hafa val.':'Staðsetning er skráð ef síminn leyfir. Hægt er að gera hana að skilyrði fyrir einstaka starfsmenn.'}</small></div><span class="chev">✎</span></div></div><div class="card rows" style="margin:-4px 0 12px"><div class="row" data-teftall="1"><div class="ico">📝</div><div class="grow"><b>Skráning eftir á: ${tSt.eftiraAll?`leyfð (allt að ${tSt.eftiraDays||7} daga aftur)`:'ekki leyfð'}</b><small>${tSt.eftiraAll?'Starfsmenn geta skráð tíma sem þeir gleymdu að stimpla. Skráningarnar eru merktar „eftir á“ og fara til yfirferðar.':'Starfsmenn geta aðeins stimplað sig inn og út í rauntíma. Hægt er að leyfa einstökum starfsmönnum að skrá eftir á.'}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Hver notandi fær persónulegan tengil sem hann opnar í símanum og vistar á heimaskjá – starfsmenn, undirverktakar og verkkaupar. Þú velur hvort hann stimplar sig inn og hvaða verk og gögn hann sér. Ekki þarf netfang eða aðgang hjá Armaþingi.</p>${W.length?`<div class="card rows">${W.map(([id,w])=>`<div class="row" data-tworker="${esc(id)}"><div class="avatar" style="background:${w.active===false?'#9aa0a8':'#141414'}">${esc(initials(w.name))}</div><div class="grow"><b>${esc(w.name)}</b><small>${esc([UKN[w.kind||'starfsmadur'],w.company,w.phone].filter(Boolean).join(' · '))}${w.clock===false?' · án tímaskráningar':''}${Object.keys(w.access||{}).length?` · 🏗️ ${Object.keys(w.access).length} verk`:''}${w.active===false?' · óvirkur':''}${w.clock!==false&&tGpsNeed(w)?' · 📍 staðsetning skilyrði':''}</small></div>${open.has(id)?'<span class="tchip ok">í vinnu</span>':''}<span class="chev">›</span></div>`).join('')}</div>`:'<div class="empty"><b>Engir starfsmenn enn</b>Bættu við starfsmanni og sendu honum tengilinn.</div>'}<button class="btn fab" data-tact="newworker">＋ Nýr notandi</button>`;
 }
 function tVerkHTML(){
-  return`<div class="card rows" style="margin-bottom:14px"><div class="row" data-tasks="1"><div class="ico">🧰</div><div class="grow"><b>Verkþættir</b><small>${esc(tTasks().join(' · '))}</small></div><span class="chev">✎</span></div></div><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{};return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
+  return`<div class="card rows" style="margin-bottom:14px"><div class="row" data-tasks="1"><div class="ico">🧰</div><div class="grow"><b>Verkþættir</b><small>${esc(tTasks().join(' · '))}</small></div><span class="chev">✎</span></div></div><h3>Tímaverkefni <span style="text-transform:none;font-weight:400">– aðeins í tímaskráningu</span></h3><div class="card rows" style="margin-bottom:6px">${tTpList().map(p=>{const s=tSt.projects[p.id]||{},cn=tCustName(p.id);return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${p.hidden?'🚫':'⏱'}</div><div class="grow"><b>${esc(p.name)}</b><small>${cn?'👤 '+esc(cn)+' · ':''}${p.hidden?'Falið (lokið)':s.lat!=null?'📍 staðsetning skráð':'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')}<div class="addrow" data-tact="newtp">＋ Nýtt tímaverkefni</div></div>
+  <h3>Verkefni í appinu</h3><p style="color:var(--mut);font-size:14px;margin:0 0 10px">Settu staðsetningu á hvert verkefni svo sjáist hvort starfsmaður var á verkstað þegar hann stimplaði sig inn og út. Auðveldast er að gera það í símanum á staðnum.</p><div class="card rows">${tProjects.map(p=>{const s=tSt.projects[p.id]||{},cn=tCustName(p.id);return`<div class="row" data-tproj="${esc(p.id)}"><div class="ico">${s.hidden?'🚫':s.lat!=null?'📍':'○'}</div><div class="grow"><b>${esc(p.name)}</b><small>${cn?'👤 '+esc(cn)+' · ':''}${s.hidden?'Falið í tímaskráningu':s.lat!=null?`${(+s.lat).toFixed(5)}, ${(+s.lng).toFixed(5)} · radíus ${s.radius||200} m`:'Engin staðsetning'}</small></div><span class="chev">›</span></div>`}).join('')||'<div class="empty">Engin verkefni.</div>'}</div>`;
 }
 async function tSaveEntry(e,patch,isNew){
   const oldM=isNew?null:tMk(e.start),ne={...e,...patch,updatedAt:Date.now()},newM=tMk(ne.start);
@@ -2097,7 +2129,7 @@ async function tDagskyrsla(){
   const P=new Map();for(const e of L0){const o=P.get(e.pid)||{pid:e.pid,name:e.pname||'Verk',n:0};o.n++;P.set(e.pid,o)}
   const PL=[...P.values()].sort((x,y)=>x.name.localeCompare(y.name,'is'));
   const d=$('#dlg'),bx=$('#dbox');let pid=P.has(tFp)?tFp:PL[0].pid;
-  const ck=k=>{try{return JSON.parse(localStorage.getItem('vp_dsk_cust')||'{}')[k]||''}catch(e){return''}};
+  const ck=k=>{try{return JSON.parse(localStorage.getItem('vp_dsk_cust')||'{}')[k]||tCustName(k)}catch(e){return tCustName(k)}};
   bx.innerHTML=`<h4>📄 Dagskýrslur</h4><p style="font-size:13px">Tímabil: <b>${esc(tRangeLbl(a,b))}</b> – breyttu tímabilinu efst ef þarf. Tímar hvers dags eru lagðir saman og deilt á mannskapinn, ein lína á dag.</p>
    <label class="fl">Verk<select id="dkP" style="display:block;width:100%;margin-top:4px;padding:9px;border:1px solid var(--line);border-radius:10px;font-size:15px;background:#fafbfc">${PL.map(p=>`<option value="${esc(p.pid)}"${p.pid===pid?' selected':''}>${esc(p.name)} (${p.n} skráningar)</option>`).join('')}</select></label>
    <label class="fl">Unnið fyrir<input id="dkC" value="${esc(ck(pid))}" placeholder="t.d. Húsfélagið …"></label>
@@ -2198,14 +2230,19 @@ function tWorkerMenu(id){
 async function tEditTasks(){const r=await ask({title:'Verkþættir',text:'Starfsmenn velja verkþátt þegar þeir byrja. Aðskildu með kommu.',fields:[{label:'Verkþættir',value:tTasks().join(', ')}],ok:'Vista'});if(!r)return;const L=[...new Set(String(r[0]).split(',').map(x=>x.trim()).filter(Boolean))].slice(0,30);if(!L.length)return toast('Settu inn a.m.k. einn verkþátt');await tUpdate('stillingar.json',d=>{d.tasks=L;d.updatedAt=Date.now();return d},tStInit);await tReload();toast('Verkþættir vistaðir')}
 function tParseLatLng(s){s=String(s||'').trim();let m=s.match(/(-?\d{1,3}\.\d+)\s*[,;\s]\s*(-?\d{1,3}\.\d+)/)||s.match(/(-?\d{1,3},\d+)\s*[;\s]\s*(-?\d{1,3},\d+)/);if(!m)return null;const lat=parseFloat(m[1].replace(',','.')),lng=parseFloat(m[2].replace(',','.'));return Math.abs(lat)<=90&&Math.abs(lng)<=180?{lat:+lat.toFixed(6),lng:+lng.toFixed(6)}:null}
 function tProjMenu(pid){
-  const p=tProjects.find(x=>x.id===pid);if(!p)return;const s=tSt.projects[pid]||{};
+  const p=tProjects.find(x=>x.id===pid)||tTpList().find(x=>x.id===pid);if(!p)return;const s=tSt.projects[pid]||{},TP=!!p.tp,cn=tCustName(pid);
   const save=patch=>tUpdate('stillingar.json',d=>{d.projects=d.projects||{};d.projects[pid]={...(d.projects[pid]||{}),...patch,name:p.name,updatedAt:Date.now()};return d},tStInit).then(tReload).then(()=>toast('Vistað'));
+  const saveTp=patch=>tUpdate('stillingar.json',d=>{d.tproj=d.tproj||{};d.tproj[pid]={...(d.tproj[pid]||{}),...patch,updatedAt:Date.now()};return d},tStInit).then(tReload).then(()=>toast('Vistað'));
   actions([
+    {label:'👤 Verkkaupi: '+(cn||'enginn – velja'),fn:async()=>{const c=await tPickCust(tCustOf(pid));if(c==null)return;await(TP?saveTp({cust:c}):save({cust:c}))}},
+    ...(TP?[{label:'✏ Endurnefna tímaverkefni',fn:async()=>{const r=await ask({title:'Endurnefna',fields:[{label:'Heiti',value:p.name}],ok:'Vista'});if(r&&r[0])await saveTp({name:r[0].slice(0,80)})}},
+      {label:p.hidden?'👁 Sýna aftur í tímaskráningu':'🚫 Fela (verki lokið)',fn:()=>saveTp({hidden:!p.hidden})},
+      {label:'🗑 Eyða tímaverkefni',danger:true,fn:async()=>{if(!await ask({title:'Eyða tímaverkefni?',text:`„${p.name}“ hverfur úr listanum. Tímaskráningar á það haldast.`,ok:'Eyða',danger:true}))return;await saveTp({deleted:true})}}]:[]),
     {label:'📍 Nota staðsetningu mína núna (á verkstað)',fn:async()=>{toast('Sæki staðsetningu…',15000);const c=await new Promise(res=>navigator.geolocation?navigator.geolocation.getCurrentPosition(x=>res(x.coords),()=>res(null),{enableHighAccuracy:true,timeout:15000}):res(null));if(!c)return toast('Staðsetning fannst ekki – leyfðu staðsetningu í vafranum',5000);await save({lat:+c.latitude.toFixed(6),lng:+c.longitude.toFixed(6)})}},
     {label:'✏ Slá inn hnit (úr Google Maps)',fn:async()=>{const r=await ask({title:'Hnit verkstaðar',text:'Í Google Maps: hægrismelltu á staðinn (eða haltu fingri á honum í símanum) og afritaðu tölurnar, t.d. 64.1355, -21.8954',fields:[{label:'Breidd, lengd',value:s.lat!=null?`${s.lat}, ${s.lng}`:'',ph:'64.1355, -21.8954'}],ok:'Vista'});if(!r)return;const ll=tParseLatLng(r[0]);if(!ll)return toast('Gat ekki lesið hnitin – dæmi: 64.1355, -21.8954',5000);await save(ll)}},
     {label:`↔ Radíus verkstaðar: ${s.radius||200} m`,fn:async()=>{const r=await ask({title:'Radíus verkstaðar',text:'Innan hve margra metra telst starfsmaður vera á verkstað? GPS í símum skeikar oft 10–50 m.',fields:[{label:'Metrar',type:'number',value:String(s.radius||200)}],ok:'Vista'});const n=r&&parseInt(r[0]);if(n>0)await save({radius:n})}},
     s.lat!=null?{label:'🗺 Sýna á korti',fn:()=>window.open(tMap(s),'_blank')}:null,
-    {label:s.hidden?'👁 Sýna í tímaskráningu':'🚫 Fela í tímaskráningu (t.d. lokið verk)',fn:()=>save({hidden:!s.hidden})},
+    TP?null:{label:s.hidden?'👁 Sýna í tímaskráningu':'🚫 Fela í tímaskráningu (t.d. lokið verk)',fn:()=>save({hidden:!s.hidden})},
     s.lat!=null?{label:'✕ Fjarlægja staðsetningu',danger:true,fn:()=>save({lat:null,lng:null})}:null
   ].filter(Boolean));
 }
@@ -2222,9 +2259,10 @@ $('#view').addEventListener('click',safe(async ev=>{
   if(el=t.closest('[data-tentry]'))return tEditEntry(el.dataset.tentry);
   if(el=t.closest('[data-tworker]'))return tWorkerMenu(el.dataset.tworker);
   if(el=t.closest('[data-tproj]'))return tProjMenu(el.dataset.tproj);
-  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new'){if(tOnlyAp)return toast('Þú getur samþykkt eða hafnað tímum en ekki skráð eða breytt',5000);return tEditForm({},true)}if(a==='csv')return tCsv();if(a==='dsk')return tDagskyrsla();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll()}
+  if(el=t.closest('[data-tcust]'))return tCustMenu(el.dataset.tcust);
+  if(el=t.closest('[data-tact]')){const a=el.dataset.tact;if(a==='new'){if(tOnlyAp)return toast('Þú getur samþykkt eða hafnað tímum en ekki skráð eða breytt',5000);return tEditForm({},true)}if(a==='csv')return tCsv();if(a==='dsk')return tDagskyrsla();if(a==='clk')return tClockify();if(a==='newworker')return tEditWorker(null);if(a==='appall')return tApproveAll();if(a==='newcust')return tCustEdit(null);if(a==='newtp')return tTpNew()}
 }));
-$('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='from'||k==='to'){if(s.value){if(k==='from')tFrom=s.value;else tTo=s.value;if(tTo<tFrom){if(k==='from')tTo=tFrom;else tFrom=tTo}safe(tReload)()}}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}});
+$('#view').addEventListener('change',ev=>{if(view!=='timar')return;const s=ev.target.closest('[data-tsel]');if(!s)return;const k=s.dataset.tsel;if(k==='mode'){tMode=s.value;safe(tReload)()}else if(k==='from'||k==='to'){if(s.value){if(k==='from')tFrom=s.value;else tTo=s.value;if(tTo<tFrom){if(k==='from')tTo=tFrom;else tFrom=tTo}safe(tReload)()}}else if(k==='w'){tFw=s.value;renderTimar()}else if(k==='p'){tFp=s.value;renderTimar()}else if(k==='c'){tFc=s.value;renderTimar()}});
 setInterval(()=>{if(view==='timar'&&!document.hidden&&!$('#dlg').classList.contains('open'))tReload().catch(()=>{})},60000);
 
 /* ---------------- kvörðun og mál glugga ---------------- */
