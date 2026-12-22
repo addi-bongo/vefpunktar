@@ -133,6 +133,13 @@ async function projectList(st, A) {
     .filter((i) => i.folder && i.name !== DATA && !i.name.startsWith("_") && !AREA_DIRS.includes(i.name) && !(P[i.id] && P[i.id].hidden))
     .map((i) => { const p = P[i.id] || {}; return { id: i.id, name: i.name, lat: p.lat ?? null, lng: p.lng ?? null, radius: p.radius || 200 }; })
     .sort((a, b) => a.name.localeCompare(b.name, "is"));
+  // tímaverkefni: stofnuð í tímaskráningunni, óháð möppum í SharePoint
+  const TP = (st && st.tproj) || {};
+  for (const [id, t] of Object.entries(TP).sort((x, y) => String(x[1] && x[1].name).localeCompare(String(y[1] && y[1].name), "is"))) {
+    if (!t || t.deleted || t.hidden || !t.name) continue;
+    const p = P[id] || {};
+    out.push({ id, name: String(t.name), lat: p.lat ?? null, lng: p.lng ?? null, radius: p.radius || 200 });
+  }
   out.push({ id: "annad", name: "Annað", lat: null, lng: null, radius: 0 });
   return out;
 }
