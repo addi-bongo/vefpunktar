@@ -192,6 +192,18 @@ h3{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--mut)
 .wpick{max-height:50vh;overflow:auto}.wpick button.on{background:#e8eef8}.wpick small{color:var(--mut);font-weight:400}
 .stpill{border:0;border-radius:999px;padding:4px 12px;font-weight:700;font-size:13px;color:#fff;cursor:pointer}
 .stchip{display:inline-block;border-radius:999px;padding:1px 8px;font-size:11px;font-weight:700;color:#fff;white-space:nowrap}
+#gbov{position:fixed;inset:0;background:var(--bg,#f3f4f6);z-index:30;display:none;flex-direction:column}#gbov.open{display:flex}
+.gbhd{display:flex;align-items:center;gap:10px;padding:10px 14px;background:#fff;border-bottom:1px solid var(--line);flex:none}
+.gbbody{flex:1;overflow:auto;padding:12px 14px 40px;max-width:980px;width:100%;margin:0 auto;box-sizing:border-box}
+.gbtop{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px}.gbtop .fl{flex:1;min-width:180px}.gbtop select,.gbfl select{display:block;width:100%;margin-top:4px;border:1px solid var(--line);border-radius:10px;padding:9px 10px;font-size:15px;background:#fafbfc}
+.gbacts{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.gbacts .btn{padding:8px 12px;font-size:14px}
+.gbwin{display:flex;gap:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;flex-wrap:wrap}
+.gbimg{flex:none;width:270px;max-width:100%}.gbimg canvas{max-width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;display:block}.gbimgb{display:flex;gap:6px;margin-top:6px}.gbimgb .btn{padding:5px 8px;font-size:12.5px;flex:1}
+.gbfl{flex:1;min-width:240px}.gbfl .fl{margin-bottom:8px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+.gbsend{display:flex;gap:8px;margin-top:16px}
+.gbpick{position:fixed;inset:0;z-index:35;background:#1f2937;display:flex;flex-direction:column}.gbpick .gbhd{background:#fff}
+.gbpw{flex:1;overflow:auto;padding:8px}.gbpin{position:relative;margin:0 auto}.gbpin canvas{display:block;background:#fff;cursor:crosshair}
+.gbsel{position:absolute;border:3px solid #f97316;background:rgba(249,115,22,.15);pointer-events:none}
 .fsav{width:38px;height:38px;border-radius:50%;color:#fff;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none}
 .fsb{display:inline-block;color:#fff;font-size:11px;font-weight:700;border-radius:6px;padding:2px 6px;flex:none;line-height:1.3}
 .ptsum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:4px 0 0}.ptsum>div{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 8px;text-align:center}.ptsum span{display:block;font-size:11.5px;color:var(--mut);font-weight:600}.ptsum b{display:block;font-size:20px;line-height:1.2}.ptsum small{font-size:11px;color:var(--mut)}
@@ -629,7 +641,7 @@ async function initDrive(){
   const top=await ensureDir('root',CONFIG.rootFolder);topItem=top;
   gogn=await ensureDir(top.id,DATA_DIR);
   const root=await ensureDir(top.id,AR().dir);
-  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];bdDir=null;bdItems=null;bdD=null;bdAt=0;fsD=null;fsAt=0;
+  rootItem=root;SC.clear();thumbs.clear();allScAt=0;tDir=null;tSt=tStInit();tMonths=new Map();tLoadedAt=0;tProjects=[];bdDir=null;bdItems=null;bdD=null;bdAt=0;fsD=null;fsAt=0;gbD=null;
   trail=[{id:root.id,name:'Verkefni',item:root}];
 }
 function pickDrive(){
@@ -696,7 +708,7 @@ function renderFolder(reset){
     if(role!=='pm')h+=`<button class="btn fab" data-act="newfolder">＋ Nýtt verkefni</button>`;
     return v.innerHTML=h+'</div>';
   }
-  h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}${trail.length===2&&!isBd()&&folderTab==='skjol'?vkHTML(f.id):''}${trail.length===3&&isBd()?bdBarHTML(f.id):''}
+  h+=`<div class="path"><a data-crumb="0">Verkefni</a>${trail.slice(1).map((t,i)=>` › <a data-crumb="${i+1}">${esc(t.name)}</a>`).join('')}</div>${trail.length===2?stBarHTML(f.id):''}${trail.length===2&&!isBd()&&folderTab==='skjol'?vkHTML(f.id)+gbSectionHTML(f.id):''}${trail.length===3&&isBd()?bdBarHTML(f.id)+gbSectionHTML(f.id):''}
   <div class="tabs"><button data-tab="skjol" class="${folderTab==='skjol'?'on':''}">Skjöl</button><button data-tab="punktar" class="${folderTab==='punktar'?'on':''}">Punktar</button>${trail.length===2?`<button data-tab="dagbok" class="${folderTab==='dagbok'?'on':''}">Dagbók</button><button data-tab="efni" class="${folderTab==='efni'?'on':''}">Efni</button><button data-tab="timalina" class="${folderTab==='timalina'?'on':''}">Tímalína</button><button data-tab="gaedi" class="${folderTab==='gaedi'?'on':''}">Gæði</button><button data-tab="timar" class="${folderTab==='timar'?'on':''}">Tímar</button>`:''}</div>`;
   if(trail.length!==2&&(folderTab==='dagbok'||folderTab==='efni'||folderTab==='timalina'||folderTab==='gaedi'||folderTab==='timar'))folderTab='skjol';
   if(folderTab==='dagbok')h+=dagbokHTML(f);
@@ -1719,6 +1731,213 @@ $('#view').addEventListener('click',safe(async e=>{const t=e.target;let el;
   if(el=t.closest('[data-ptx]')){const f=curFolder(),a=el.dataset.ptx;if(!ptRange(f))return toast('Engar skráningar á verkinu');
     if(a==='csv')return tCsv();if(a==='dsk')return tDagskyrsla();if(a==='open')return openTimar()}
 }));
+
+/* ---------------- gluggabeiðni til gluggaframleiðanda (Selja ehf.) ---------------- */
+const GB_TO={name:'Selja ehf.',email:'selja@seljaehf.is'};
+const GB_ST={ekki:['Ekki sent','#6b7280'],sent:['Sent – bíður svars','#d97706'],svarad:['Svarað','#16a34a']};
+const GB_EFNI={timbur:'Timbur',altimbur:'Ál/timbur'};
+const GB_HINGE={top:'Topphengt',left:'Hjarir vinstri',right:'Hjarir hægri',bottom:'Botnhengt'};
+const GB_TYPES=['Fastur','Opnanlegur','Fastur + opnanlegt fag','Svalahurð','Útihurð','Rennihurð','Þakgluggi'];
+let gbD=null,gbBusy=false,gbCur=null,gbT=null;const gbItems=new Map(),gbImgs=new Map();
+const gbFile=()=>area+'.json',gbInit=()=>({v:1,items:{}});
+async function gbLoad(force){if(gbBusy||(gbD&&!force))return gbD;gbBusy=true;try{const r=await jRead('gluggabeidnir',gbFile());gbD=(r&&r.d)||gbInit();gbD.items=gbD.items||{}}catch(e){if(e instanceof AuthErr)throw e;gbD=gbD||gbInit()}finally{gbBusy=false}return gbD}
+const gbOf=fid=>gbD?Object.values(gbD.items).filter(g=>g&&!g.deleted&&g.folderId===fid).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0)):[];
+async function gbSave(g){g.updatedAt=Date.now();g.updatedBy=me.name||me.email;const n=await jUpdate('gluggabeidnir',gbFile(),x=>{x.items=x.items||{};x.items[g.id]=JSON.parse(JSON.stringify(g));return x},gbInit);gbD=n;gbD.items=gbD.items||{};return g}
+function gbSaveSoon(){clearTimeout(gbT);gbT=setTimeout(()=>{if(gbCur)gbSave(gbCur).catch(e=>toast('Vistun mistókst: '+e.message,5000))},700)}
+const gbQty=g=>(g.windows||[]).reduce((s,w)=>s+(+w.qty||1),0);
+const gbEfni=(g,w)=>GB_EFNI[w.efni||g.efni||'timbur'];
+const gbFogTxt=w=>{const F=w.fog||[];if(!F.length)return'';const c={};for(const f of F)c[f.hinge]=(c[f.hinge]||0)+1;return`${F.length}: `+Object.entries(c).map(([k,n])=>(n>1?n+'× ':'')+GB_HINGE[k].toLowerCase()).join(', ')};
+function gbSectionHTML(fid){
+  if(!isVk())return'';if(!gbD){gbLoad().then(()=>{if(view==='folder')renderFolder(false)}).catch(()=>{});return''}
+  const L=gbOf(fid);
+  return`<div class="card dpad" style="margin:0 0 10px"><div style="display:flex;align-items:center;gap:8px;margin-bottom:${L.length?8:2}px"><b style="flex:1">🪟 Gluggabeiðnir til gluggaframleiðanda</b><button class="btn ghost" data-gbnew="${esc(fid)}" style="padding:4px 10px;font-size:13px">＋ Ný</button></div>
+  ${L.length?L.map(g=>{const[l,c]=GB_ST[g.status||'ekki'];return`<div class="row" data-gbopen="${esc(g.id)}" style="padding:8px 0;border-top:1px solid var(--line);cursor:pointer"><div class="grow"><b>${esc(g.nr)}</b><small>${(g.windows||[]).length} gluggar · ${gbQty(g)} stk · ${esc(GB_EFNI[g.efni||'timbur'])}${g.sentAt?' · sent '+fmt(g.sentAt):''}</small></div><span class="stl" style="background:${c};color:#fff">${l}</span><span class="chev">›</span></div>`}).join(''):'<div class="dmut" style="font-size:13px">Gluggalisti með myndum og opnanlegum fögum sem fer á Selju ehf. til verðtilboðs.</div>'}</div>`;
+}
+async function gbNew(fid){
+  await gbLoad(true);const d=new Date(),pre=`AR-${String(d.getFullYear()).slice(2)}${String(d.getMonth()+1).padStart(2,'0')}-`;
+  const used=Object.values(gbD.items).map(g=>g&&g.nr||'').filter(n=>n.startsWith(pre)).map(n=>+n.slice(pre.length)||0);
+  const nr=pre+String((used.length?Math.max(...used):0)+1).padStart(2,'0');
+  const f=curFolder();const g={id:'gb'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),folderId:fid,folderName:f&&f.id===fid?f.name:'',nr,efni:'timbur',status:'ekki',note:'',windows:[],createdAt:Date.now(),createdBy:me.name||me.email};
+  await gbSave(g);toast('Gluggabeiðni '+nr+' stofnuð');gbOpen(g.id);
+}
+/* ----- myndir ----- */
+async function gbItem(fileId){if(gbItems.has(fileId))return gbItems.get(fileId);const it=await gj(`${D()}/items/${fileId}`);gbItems.set(fileId,it);return it}
+async function gbPage(fileId,pg){const it=await gbItem(fileId),img=await pageImage(it,pg||1);let im=gbImgs.get(img.url);if(!im){im=await loadImg(img.url);gbImgs.set(img.url,im)}return{it,img,im}}
+function gbDrawFog(x,f,X,Y,W,H){/* f í hnitum myndar (px) */
+  x.save();x.strokeStyle='#f97316';x.lineWidth=Math.max(2,Math.min(W,H)/45);x.setLineDash([]);x.strokeRect(X,Y,W,H);
+  x.setLineDash([Math.max(4,W/18),Math.max(3,W/26)]);x.lineWidth=Math.max(1.5,Math.min(W,H)/70);x.beginPath();
+  const hg=f.hinge;let A,B,C;
+  if(hg==='top'){A=[X+W/2,Y];B=[X,Y+H];C=[X+W,Y+H]}else if(hg==='bottom'){A=[X+W/2,Y+H];B=[X,Y];C=[X+W,Y]}else if(hg==='left'){A=[X,Y+H/2];B=[X+W,Y];C=[X+W,Y+H]}else{A=[X+W,Y+H/2];B=[X,Y];C=[X,Y+H]}
+  x.moveTo(B[0],B[1]);x.lineTo(A[0],A[1]);x.lineTo(C[0],C[1]);x.stroke();x.setLineDash([]);
+  const fs=Math.max(11,Math.min(W,H)/4.5);x.font=`700 ${fs}px system-ui,Arial`;x.textAlign='center';x.textBaseline='middle';x.lineWidth=3;x.strokeStyle='#fff';x.strokeText('O',X+W/2,Y+H/2);x.fillStyle='#f97316';x.fillText('O',X+W/2,Y+H/2);x.restore()}
+/* teikna glugga (klipptan) á canvas; skilar hlutfalli */
+async function gbRender(cv,w,maxW,maxH){
+  const ctx=cv.getContext('2d');if(!w.crop||!w.fileId){cv.width=maxW;cv.height=Math.round(maxW*.6);ctx.fillStyle='#eef0f3';ctx.fillRect(0,0,cv.width,cv.height);ctx.fillStyle='#9ca3af';ctx.font='14px system-ui';ctx.textAlign='center';ctx.fillText('Engin mynd',cv.width/2,cv.height/2);return}
+  const{im}=await gbPage(w.fileId,w.page),c=w.crop,sx=c.x*im.naturalWidth,sy=c.y*im.naturalHeight,sw=c.w*im.naturalWidth,sh=c.h*im.naturalHeight,k=Math.min(maxW/sw,(maxH||1e9)/sh);
+  cv.width=Math.max(10,Math.round(sw*k));cv.height=Math.max(10,Math.round(sh*k));ctx.fillStyle='#fff';ctx.fillRect(0,0,cv.width,cv.height);ctx.drawImage(im,sx,sy,sw,sh,0,0,cv.width,cv.height);
+  for(const f of w.fog||[])gbDrawFog(ctx,f,(f.x-c.x)/c.w*cv.width,(f.y-c.y)/c.h*cv.height,f.w/c.w*cv.width,f.h/c.h*cv.height);
+}
+/* ----- yfirlag / ritill ----- */
+function gbOv(){let o=$('#gbov');if(!o){o=document.createElement('div');o.id='gbov';document.body.appendChild(o)}o.classList.add('open');return o}
+function gbClose(){const o=$('#gbov');if(o)o.classList.remove('open');if(gbCur){clearTimeout(gbT);gbSave(gbCur).catch(()=>{})}gbCur=null;if(view==='folder')renderFolder(false)}
+async function gbOpen(id){await gbLoad();const g=gbD.items[id];if(!g)return toast('Beiðnin fannst ekki');gbCur=JSON.parse(JSON.stringify(g));gbDraw();if(gbCur.status==='sent')gbCheck(true)}
+function gbDraw(){
+  const g=gbCur,o=gbOv(),[sl,sc]=GB_ST[g.status||'ekki'];
+  o.innerHTML=`<div class="gbhd"><button class="x" data-gb="close">✕</button><div style="flex:1;min-width:0"><b style="font-size:17px">🪟 ${esc(g.nr)}</b><small style="display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.folderName||'')} · ${(g.windows||[]).length} gluggar · ${gbQty(g)} stk</small></div><span class="stl" style="background:${sc};color:#fff">${sl}</span></div>
+  <div class="gbbody"><div class="gbtop">
+    <label class="fl" style="margin:0">Efni (fyrir alla beiðnina)<select data-gbf="efni">${Object.entries(GB_EFNI).map(([k,l])=>`<option value="${k}"${(g.efni||'timbur')===k?' selected':''}>${l}</option>`).join('')}</select></label>
+    <label class="fl" style="margin:0;flex:2">Athugasemd til framleiðanda<input data-gbf="note" value="${esc(g.note||'')}" placeholder="t.d. litur RAL 9010, gler 3-falt, afhending í mars"></label></div>
+    <div class="gbacts"><button class="btn" data-gb="add">＋ Gluggi úr teikningu</button><button class="btn ghost" data-gb="pins">📥 Úr punktum á teikningum</button><button class="btn ghost" data-gb="xlsx">⬇ Excel</button><button class="btn ghost" data-gb="pdf">⬇ PDF</button></div>
+    <datalist id="gbtypes">${GB_TYPES.map(t=>`<option value="${esc(t)}">`).join('')}</datalist><div id="gbwins">${(g.windows||[]).map((w,i)=>gbWinHTML(g,w,i)).join('')||'<div class="empty"><b>Enginn gluggi enn</b>Bættu við glugga úr teikningu – dragðu ramma utan um gluggann – eða sæktu þá úr gluggapunktum sem þegar eru á teikningunum.</div>'}</div>
+    ${gbSvarHTML(g)}
+    <div class="gbsend"><button class="btn" data-gb="send" style="flex:1">📤 ${g.status==='ekki'?'Senda á gluggaframleiðanda':'Senda aftur á gluggaframleiðanda'}</button>${g.status!=='ekki'?'<button class="btn ghost" data-gb="check">🔄 Athuga svar</button>':''}<button class="btn danger" data-gb="del">Eyða</button></div>
+    <div class="dmut" style="font-size:12px;margin-top:6px">${esc(GB_TO.name)} (${esc(GB_TO.email)})${g.sentAt?' · sent '+fmt(g.sentAt)+(g.sentBy?' af '+esc(g.sentBy):''):''}</div></div>`;
+  (g.windows||[]).forEach((w,i)=>{const cv=o.querySelector(`canvas[data-gbcv="${i}"]`);if(cv)gbRender(cv,w,Math.min(260,innerWidth-60),220).catch(e=>console.warn(e))});
+}
+function gbWinHTML(g,w,i){
+  const ef=w.efni||'';
+  return`<div class="gbwin" data-gbi="${i}"><div class="gbimg"><canvas data-gbcv="${i}"></canvas><div class="gbimgb"><button class="btn ghost" data-gbw="fog" data-i="${i}">◱ Opnanleg fög${(w.fog||[]).length?' ('+w.fog.length+')':''}</button><button class="btn ghost" data-gbw="crop" data-i="${i}">✂ Klippa</button></div></div>
+  <div class="gbfl"><div class="row2"><label class="fl">Nr.<input data-gbw-f="nr" data-i="${i}" value="${esc(w.nr||'')}"></label><label class="fl">Gluggi / heiti<input data-gbw-f="heiti" data-i="${i}" value="${esc(w.heiti||'')}" placeholder="t.d. Stofa suður"></label></div>
+  <div class="row2"><label class="fl">Týpa<input data-gbw-f="type" data-i="${i}" list="gbtypes" value="${esc(w.type||'')}"></label><label class="fl">Efni<select data-gbw-f="efni" data-i="${i}"><option value=""${!ef?' selected':''}>Eins og beiðnin (${GB_EFNI[g.efni||'timbur']})</option>${Object.entries(GB_EFNI).map(([k,l])=>`<option value="${k}"${ef===k?' selected':''}>${l}</option>`).join('')}</select></label></div>
+  <div class="row3"><label class="fl">Breidd (mm)<input data-gbw-f="b" data-i="${i}" inputmode="numeric" value="${esc(w.b||'')}"></label><label class="fl">Hæð (mm)<input data-gbw-f="h" data-i="${i}" inputmode="numeric" value="${esc(w.h||'')}"></label><label class="fl">Magn<input data-gbw-f="qty" data-i="${i}" inputmode="numeric" value="${esc(w.qty||1)}"></label></div>
+  <label class="fl">Athugasemd<input data-gbw-f="note" data-i="${i}" value="${esc(w.note||'')}"></label>
+  <div class="dmut" style="font-size:12px;display:flex;gap:8px;align-items:center"><span style="flex:1">📄 ${esc(w.fileName||'')}${w.page>1?' · bls. '+w.page:''}${(w.fog||[]).length?' · '+esc(gbFogTxt(w)):''}</span><button class="btn ghost" data-gbw="dup" data-i="${i}" style="padding:3px 8px;font-size:12px">⧉ Afrita</button><button class="btn ghost" data-gbw="del" data-i="${i}" style="padding:3px 8px;font-size:12px;color:#b91c1c">🗑</button></div></div></div>`;
+}
+function gbSvarHTML(g){const S=g.svar||[];if(!S.length)return'';
+  const lk=f=>`<a class="dlink" href="${esc(f.url)}" target="_blank" rel="noopener">📎 ${esc(f.name||'Skjal')}</a>`;
+  return`<h3>Svar gluggaframleiðanda</h3>${S.map(s=>`<div class="card dpad" style="margin-bottom:8px"><div class="dmut" style="font-size:12px">${fmt(s.at)}</div>${s.athugasemdir?`<div style="white-space:pre-wrap;margin:4px 0">${esc(s.athugasemdir)}</div>`:''}<div style="display:flex;flex-direction:column;gap:4px;margin-top:4px">${[...(s.excel||[]),...(s.teikningar||[])].map(lk).join('')}</div></div>`).join('')}`}
+/* ----- velja teikningu ----- */
+async function gbDrawings(fid){const out=[];const walk=async(id,dp,pre)=>{for(const x of await children(id)){if(x.folder){if(dp<3&&!hidden(x)&&x.name!=='Myndir'&&x.name!=='Gluggabeiðnir')await walk(x.id,dp+1,pre+x.name+' › ')}else if(isDrawing(x))out.push({it:x,pre})}};await walk(fid,0,'');return out}
+async function gbAdd(){
+  toast('Sæki teikningar…',8000);const L=await gbDrawings(gbCur.folderId);if(!L.length)return toast('Engar teikningar í þessari möppu – settu teikningar inn fyrst',5000);
+  const pick=await new Promise(res=>{let done=false;actions(L.map(({it,pre})=>({label:'📄 '+pre+it.name,fn:()=>{done=true;res(it)}})));const iv=setInterval(()=>{if(!$('#dlg').classList.contains('open')){clearInterval(iv);setTimeout(()=>{if(!done)res(null)},60)}},200)});
+  if(!pick)return;gbItems.set(pick.id,pick);let pg=1;
+  if(isPdf(pick)){const{img}=await gbPage(pick.id,1);if(img.pages>1){const r=await ask({title:'Blaðsíða',text:`Teikningin er ${img.pages} blaðsíður. Hvaða blaðsíðu er glugginn á?`,fields:[{label:'Blaðsíða',type:'number',value:'1'}],ok:'Áfram'});if(!r)return;pg=Math.max(1,Math.min(img.pages,parseInt(r[0])||1))}}
+  const crop=await gbCropPick(pick.id,pg,null,'Dragðu ramma utan um gluggann');if(!crop)return;
+  const n=(gbCur.windows||[]).length+1;gbCur.windows=[...(gbCur.windows||[]),{id:uid(),nr:'G'+n,heiti:'',fileId:pick.id,fileName:pick.name,page:pg,crop,type:'',efni:'',b:'',h:'',qty:1,note:'',fog:[]}];
+  await gbSave(gbCur);gbDraw();
+}
+/* ----- draga ramma á mynd (teikning eða klipptur gluggi) ----- */
+function gbRectUI({title,hint,draw,W,H,existing,onTap}){
+  return new Promise(res=>{const o=document.createElement('div');o.className='gbpick';
+    o.innerHTML=`<div class="gbhd"><button class="x" data-p="x">✕</button><div style="flex:1"><b>${esc(title)}</b><small style="display:block;color:var(--mut)">${esc(hint)}</small></div><label style="font-size:12px;display:flex;align-items:center;gap:6px">Aðdráttur<input type="range" min="1" max="6" step="0.5" value="1" data-p="z" style="width:90px"></label><button class="btn" data-p="ok">Lokið</button></div><div class="gbpw"><div class="gbpin"><canvas></canvas><div class="gbsel" hidden></div></div></div>`;
+    document.body.appendChild(o);const wr=o.querySelector('.gbpw'),inn=o.querySelector('.gbpin'),cv=o.querySelector('canvas'),sel=o.querySelector('.gbsel');
+    const fitW=()=>Math.max(200,Math.min(wr.clientWidth-16,(wr.clientHeight-16)*W/H));let z=1;
+    const lay=()=>{const w=fitW()*z;cv.style.width=w+'px';cv.style.height=(w*H/W)+'px';inn.style.width=w+'px'};
+    draw(cv).then(lay);addEventListener('resize',lay);
+    let st=null,cur=null;const rel=e=>{const r=cv.getBoundingClientRect();return{x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}};
+    cv.style.touchAction='none';
+    cv.onpointerdown=e=>{st=rel(e);cur=null;cv.setPointerCapture(e.pointerId)};
+    cv.onpointermove=e=>{if(!st)return;const p=rel(e);cur={x:Math.min(st.x,p.x),y:Math.min(st.y,p.y),w:Math.abs(p.x-st.x),h:Math.abs(p.y-st.y)};sel.hidden=false;Object.assign(sel.style,{left:cur.x*100+'%',top:cur.y*100+'%',width:cur.w*100+'%',height:cur.h*100+'%'})};
+    cv.onpointerup=async e=>{const p=rel(e),s=st;st=null;sel.hidden=true;
+      if(!cur||cur.w<.01||cur.h<.01){cur=null;if(onTap){await onTap(p);draw(cv).then(lay)}return}
+      const r=cur;cur=null;const done=await existing(r);if(done==='end'){fin(r)}else draw(cv).then(lay)};
+    const fin=v=>{removeEventListener('resize',lay);o.remove();res(v)};
+    o.querySelector('[data-p="x"]').onclick=()=>fin(null);o.querySelector('[data-p="ok"]').onclick=()=>fin('ok');
+    o.querySelector('[data-p="z"]').oninput=e=>{z=+e.target.value;lay()}})}
+async function gbCropPick(fileId,pg,old,hint){
+  const{im}=await gbPage(fileId,pg);
+  const r=await gbRectUI({title:'Klippa glugga úr teikningu',hint,W:im.naturalWidth,H:im.naturalHeight,
+    draw:async cv=>{const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);const x=cv.getContext('2d');x.drawImage(im,0,0,cv.width,cv.height);if(old){x.strokeStyle='#2563eb';x.lineWidth=3;x.strokeRect(old.x*cv.width,old.y*cv.height,old.w*cv.width,old.h*cv.height)}},
+    existing:async()=>'end'});
+  return r&&typeof r==='object'?r:null}
+async function gbFogEdit(i){
+  const w=gbCur.windows[i];if(!w||!w.crop)return toast('Klipptu gluggann fyrst');const c=w.crop;const{im}=await gbPage(w.fileId,w.page);
+  const pickHinge=cur=>new Promise(res=>{let done=false;actions([...Object.entries(GB_HINGE).map(([k,l])=>({label:(cur===k?'✓ ':'')+({top:'⬆',left:'⬅',right:'➡',bottom:'⬇'}[k])+' '+l,fn:()=>{done=true;res(k)}})),...(cur?[{label:'🗑 Fjarlægja fag',danger:true,fn:()=>{done=true;res('del')}}]:[])]);const iv=setInterval(()=>{if(!$('#dlg').classList.contains('open')){clearInterval(iv);setTimeout(()=>{if(!done)res(null)},60)}},200)});
+  await gbRectUI({title:`Opnanleg fög – ${w.nr||''}`,hint:'Dragðu ramma yfir hvert opnanlegt fag og veldu hjarir. Pikkaðu á fag til að breyta eða fjarlægja.',W:c.w*im.naturalWidth,H:c.h*im.naturalHeight,
+    draw:async cv=>gbRender(cv,w,1600,1600),
+    existing:async r=>{const hg=await pickHinge(null);if(hg&&hg!=='del'){w.fog=[...(w.fog||[]),{x:c.x+r.x*c.w,y:c.y+r.y*c.h,w:r.w*c.w,h:r.h*c.h,hinge:hg}];if(!w.type)w.type='Opnanlegur';gbSaveSoon()}return'more'},
+    onTap:async p=>{const fx=c.x+p.x*c.w,fy=c.y+p.y*c.h,F=w.fog||[];const k=F.findIndex(f=>fx>=f.x&&fx<=f.x+f.w&&fy>=f.y&&fy<=f.y+f.h);if(k<0)return;const hg=await pickHinge(F[k].hinge);if(!hg)return;if(hg==='del')F.splice(k,1);else F[k].hinge=hg;w.fog=F;gbSaveSoon()}});
+  await gbSave(gbCur);gbDraw()}
+/* ----- úr gluggapunktum ----- */
+async function gbFromPins(){
+  toast('Les gluggapunkta…',20000);const L=await gbDrawings(gbCur.folderId),have=new Set((gbCur.windows||[]).map(w=>w.pinId).filter(Boolean)),add=[];
+  for(const{it}of L){const rec=await loadSc(it.id);for(const[pid,p]of livePins(rec.d)){if(!(p.wKind==='gluggi'||p.wKind==='hurd')||have.has(it.id+':'+pid))continue;
+    const pg=p.page||1;let crop,b=+p.malB||0,h=+p.malH||0;
+    if(p.dim){const x0=Math.min(p.dim.x0,p.dim.x1),x1=Math.max(p.dim.x0,p.dim.x1),y0=Math.min(p.dim.y0,p.dim.y1),y1=Math.max(p.dim.y0,p.dim.y1),mx=(x1-x0)*.12+.004,my=(y1-y0)*.12+.004;crop={x:Math.max(0,x0-mx),y:Math.max(0,y0-my),w:Math.min(1,x1+mx)-Math.max(0,x0-mx),h:Math.min(1,y1+my)-Math.max(0,y0-my)};
+      const s=rec.d.scales&&rec.d.scales[pg];if(s&&!s.deleted&&s.mmW>0&&(!b||!h)){const{img}=await gbPage(it.id,pg);b=b||Math.round((x1-x0)*s.mmW/10)*10;h=h||Math.round((y1-y0)*s.mmW*img.h/img.w/10)*10}}
+    else crop={x:Math.max(0,p.x-.035),y:Math.max(0,p.y-.05),w:.07,h:.06};
+    gbItems.set(it.id,it);add.push({id:uid(),pinId:it.id+':'+pid,nr:p.wKind==='hurd'?'H'+p.n:'G'+p.n,heiti:p.title&&!/^(Gluggi|Hurð)$/.test(p.title)?p.title:'',fileId:it.id,fileName:it.name,page:pg,crop,type:p.wKind==='hurd'?'Útihurð':p.wSash==='opn'?'Opnanlegur':p.wSash==='fast'?'Fastur':'',efni:'',b:b||'',h:h||'',qty:1,note:p.desc||'',fog:[]})}}
+  if(!add.length)return toast('Engir nýir glugga- eða hurðapunktar fundust á teikningum verksins',5000);
+  if(!await ask({title:'Sækja úr punktum',text:`Fann ${add.length} glugga/hurðir á teikningunum. Bæta þeim við gluggalistann? Farðu yfir klippinguna og málin á eftir.`,ok:`Bæta við ${add.length}`}))return;
+  gbCur.windows=[...(gbCur.windows||[]),...add];await gbSave(gbCur);gbDraw();toast(add.length+' gluggum bætt við')}
+/* ----- Excel ----- */
+function gbXlsx(g){
+  const rows=[{r:1,h:30,cells:[{c:0,v:'Gluggabeiðni '+g.nr,s:1}]},{r:2,cells:[{c:0,v:`Armaþing ehf · ${g.folderName||''} · ${new Date().toLocaleDateString('is-IS')} · Efni: ${GB_EFNI[g.efni||'timbur']}${g.note?' · '+g.note:''}`,s:2}]},
+    {r:4,h:24,cells:['Nr','Gluggi','Teikning','Efni','Týpa','Breidd','Hæð','Magn','Opnanleg fög','Athugasemd'].map((v,c)=>({c,v,s:5}))}];
+  (g.windows||[]).forEach((w,i)=>{const alt=i%2,T=alt?15:7,N=alt?16:8;rows.push({r:5+i,cells:[{c:0,v:w.nr||'',s:T},{c:1,v:w.heiti||'',s:T},{c:2,v:(w.fileName||'')+(w.page>1?' bls. '+w.page:''),s:T},{c:3,v:gbEfni(g,w),s:T},{c:4,v:w.type||'',s:T},{c:5,v:+w.b||w.b||'',s:N},{c:6,v:+w.h||w.h||'',s:N},{c:7,v:+w.qty||1,s:N},{c:8,v:gbFogTxt(w),s:T},{c:9,v:w.note||'',s:T}]})});
+  const k=5+(g.windows||[]).length;rows.push({r:k,h:22,cells:[{c:0,v:'Samtals',s:10},...[1,2,3,4,5,6].map(c=>({c,s:10})),{c:7,f:`SUM(H5:H${k-1})`,s:26},{c:8,s:10},{c:9,s:10}]});
+  return new Blob([XL.book({sheets:[{name:'Gluggalisti',printTitles:4,xml:XL.sheetXML({rows,cols:[7,22,26,11,16,9,9,7,26,30],merges:['A1:J1','A2:J2'],pane:4,land:true})}]})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})}
+/* ----- PDF: smíðað beint (hver síða er JPEG-mynd, svo íslenskir stafir og fög haldist) ----- */
+async function gbPdfBuild(canvases){/* A4 595x842 pt */
+  const te=new TextEncoder(),parts=[],offs=[];let len=0;const push=x=>{const u=typeof x==='string'?te.encode(x):x;parts.push(u);len+=u.length};
+  const jp=[];for(const cv of canvases){const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.82));jp.push({b:new Uint8Array(await bl.arrayBuffer()),w:cv.width,h:cv.height})}
+  const n=jp.length,obj=k=>{offs[k]=len;push(`${k} 0 obj\n`)};
+  push('%PDF-1.4\n%\xE2\xE3\xCF\xD3\n');
+  obj(1);push('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  obj(2);push(`<< /Type /Pages /Count ${n} /Kids [${jp.map((_,i)=>`${3+i*3} 0 R`).join(' ')}] >>\nendobj\n`);
+  jp.forEach((j,i)=>{const P=3+i*3,C=P+1,I=P+2,cs=`q 595 0 0 842 0 0 cm /Im${i} Do Q`;
+    obj(P);push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /XObject << /Im${i} ${I} 0 R >> >> /Contents ${C} 0 R >>\nendobj\n`);
+    obj(C);push(`<< /Length ${cs.length} >>\nstream\n${cs}\nendstream\nendobj\n`);
+    obj(I);push(`<< /Type /XObject /Subtype /Image /Width ${j.w} /Height ${j.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${j.b.length} >>\nstream\n`);push(j.b);push('\nendstream\nendobj\n')});
+  const tot=3+n*3,xref=len;push(`xref\n0 ${tot}\n0000000000 65535 f \n`);for(let k=1;k<tot;k++)push(String(offs[k]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${tot} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
+  return new Blob(parts,{type:'application/pdf'})}
+async function gbPdf(g){
+  const pagesCv=[],W=1240,H=1754,PER=2,L=g.windows||[],pagesN=Math.max(1,Math.ceil(L.length/PER));
+  for(let p=0;p<pagesN;p++){const cv=document.createElement('canvas');cv.width=W;cv.height=H;const x=cv.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);
+    x.fillStyle='#1A4FA0';x.fillRect(0,0,W,12);x.fillStyle='#111827';x.font='700 40px Arial';x.textBaseline='top';x.fillText('Gluggabeiðni '+g.nr,70,50);
+    x.font='22px Arial';x.fillStyle='#4b5563';x.fillText(`Armaþing ehf · ${g.folderName||''} · Efni: ${GB_EFNI[g.efni||'timbur']} · ${new Date().toLocaleDateString('is-IS')}`,70,102);
+    if(g.note&&p===0){x.fillText('Athugasemd: '+g.note.slice(0,110),70,134)}
+    x.fillText(`Síða ${p+1} af ${pagesN}`,W-230,H-60);
+    const slot=(H-260)/PER;
+    for(let j=0;j<PER;j++){const w=L[p*PER+j];if(!w)break;const y0=190+j*slot;x.strokeStyle='#d1d9e6';x.lineWidth=2;x.strokeRect(60,y0,W-120,slot-30);
+      const ic=document.createElement('canvas');try{await gbRender(ic,w,620,slot-80)}catch(e){}x.drawImage(ic,80,y0+25);
+      const tx=740,info=[['Nr',w.nr],['Gluggi',w.heiti],['Teikning',(w.fileName||'')+(w.page>1?' bls. '+w.page:'')],['Efni',gbEfni(g,w)],['Týpa',w.type],['Breidd',w.b?w.b+' mm':''],['Hæð',w.h?w.h+' mm':''],['Magn',(+w.qty||1)+' stk'],['Opnanleg fög',gbFogTxt(w)||'Engin'],['Athugasemd',w.note]];
+      let ty=y0+30;x.fillStyle='#111827';x.font='700 34px Arial';x.fillText(w.nr||'',tx,ty);ty+=54;
+      for(const[k,v]of info.slice(1)){if(!v)continue;x.font='18px Arial';x.fillStyle='#6b7280';x.fillText(k,tx,ty);x.font='24px Arial';x.fillStyle='#111827';const words=String(v).split(' ');let line='',lines=[];for(const wd of words){const t=line?line+' '+wd:wd;if(x.measureText(t).width>W-tx-90){lines.push(line);line=wd}else line=t}lines.push(line);ty+=22;for(const ln of lines.slice(0,3)){x.fillText(ln,tx,ty);ty+=30}ty+=8}}
+    pagesCv.push(cv)}
+  return gbPdfBuild(pagesCv)}
+const gbDl=(blob,name)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
+async function gbStoreSp(g,xl,pdf){try{const dir=await ensureDir(g.folderId,'Gluggabeiðnir');await uploadFile(dir.id,`Gluggabeiðni ${g.nr}.xlsx`,xl);await uploadFile(dir.id,`Gluggabeiðni ${g.nr}.pdf`,pdf)}catch(e){console.warn(e)}}
+/* ----- Wix í gegnum /api/gluggabeidni ----- */
+async function gbApi(body){const tk=await getToken();const r=await fetch('/api/gluggabeidni',{method:'POST',headers:{'Content-Type':'application/json','X-Graph-Token':tk},body:JSON.stringify(body)});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.ekkiUppsett?'Wix-tengingin er ekki uppsett (WIX_API_KEY í Azure)':(j.error||('Villa '+r.status))+(j.kodi?' ('+j.kodi+')':''));e.status=r.status;throw e}return j}
+const gb64=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>res(String(fr.result).split(',')[1]);fr.onerror=rej;fr.readAsDataURL(blob)});
+async function gbSend(){
+  const g=gbCur;if(!(g.windows||[]).length)return toast('Bættu við að minnsta kosti einum glugga');
+  const miss=g.windows.filter(w=>!w.b||!w.h).length;
+  if(!await ask({title:'Senda á gluggaframleiðanda?',text:`${g.nr}: ${g.windows.length} gluggar (${gbQty(g)} stk) fara í tölvupósti á ${GB_TO.name} (${GB_TO.email}) með Excel- og PDF-skjali og tengli á svarsíðu.${miss?` ATH: ${miss} gluggar eru án breiddar eða hæðar.`:''}`,ok:'📤 Senda'}))return;
+  toast('Bý til Excel og PDF…',60000);const xl=gbXlsx(g),pdf=await gbPdf(g);
+  toast('Vista í SharePoint…',60000);await gbStoreSp(g,xl,pdf);
+  toast('Sendi skjölin…',60000);
+  const u1=await gbApi({action:'upload',fileName:`Gluggabeidni-${g.nr}.xlsx`,mimeType:xl.type,data:await gb64(xl)}),u2=await gbApi({action:'upload',fileName:`Gluggabeidni-${g.nr}.pdf`,mimeType:'application/pdf',data:await gb64(pdf)});
+  const txt=g.windows.map(w=>`${w.nr||''}${w.heiti?' – '+w.heiti:''}: ${gbEfni(g,w)}${w.type?', '+w.type:''}, ${w.b||'?'}×${w.h||'?'} mm, ${+w.qty||1} stk${(w.fog||[]).length?', opnanleg fög '+gbFogTxt(w):''}${w.note?' ('+w.note+')':''}`).join('\n');
+  await gbApi({action:'send',fields:{verknumer:g.nr,verkefni:g.folderName||'',fjoldi:String(gbQty(g)),gluggalisti:txt,excel:u1.url,pdf:u2.url,athugasemd:g.note||''}});
+  Object.assign(g,{status:'sent',sentAt:Date.now(),sentBy:me.name||me.email,excelUrl:u1.url,pdfUrl:u2.url});await gbSave(g);gbDraw();toast('Gluggabeiðni '+g.nr+' send á '+GB_TO.name,5000)}
+async function gbCheck(quiet){const g=gbCur;if(!g)return;try{const j=await gbApi({action:'svor',nr:[g.nr]});const S=(j.items||[]).filter(s=>s.nr===g.nr);
+  if(!S.length){if(!quiet)toast('Ekkert svar komið enn');return}if(!gbCur||gbCur.id!==g.id)return;const n=S.length>(g.svar||[]).length;g.svar=S;g.status='svarad';await gbSave(g);gbDraw();if(n)toast('Svar komið frá gluggaframleiðanda',5000)}
+  catch(e){if(!quiet)toast(e.message,6000)}}
+/* ----- atburðir ----- */
+document.addEventListener('click',safe(async e=>{const t=e.target;let el;
+  if(el=t.closest('[data-gbnew]'))return gbNew(el.dataset.gbnew);
+  if(el=t.closest('[data-gbopen]'))return gbOpen(el.dataset.gbopen);
+  if(!t.closest('#gbov'))return;
+  if(el=t.closest('[data-gb]')){const a=el.dataset.gb,g=gbCur;
+    if(a==='close')return gbClose();if(a==='add')return gbAdd();if(a==='pins')return gbFromPins();
+    if(a==='xlsx')return gbDl(gbXlsx(g),`Gluggabeiðni ${g.nr}.xlsx`);
+    if(a==='pdf'){toast('Bý til PDF…',30000);const b=await gbPdf(g);toast('PDF tilbúið');return gbDl(b,`Gluggabeiðni ${g.nr}.pdf`)}
+    if(a==='send')return gbSend();if(a==='check')return gbCheck(false);
+    if(a==='del'){if(!await ask({title:'Eyða gluggabeiðni?',text:`${g.nr} verður eytt.${g.status!=='ekki'?' Hún hefur þegar verið send.':''}`,ok:'Eyða',danger:true}))return;g.deleted=true;await gbSave(g);gbCur=null;return gbClose()}}
+  if(el=t.closest('[data-gbw]')){const a=el.dataset.gbw,i=+el.dataset.i,g=gbCur,w=g.windows[i];if(!w)return;
+    if(a==='fog')return gbFogEdit(i);
+    if(a==='crop'){const c=await gbCropPick(w.fileId,w.page,w.crop,'Dragðu nýjan ramma utan um gluggann');if(c){w.crop=c;await gbSave(g);gbDraw()}return}
+    if(a==='dup'){g.windows.splice(i+1,0,{...JSON.parse(JSON.stringify(w)),id:uid(),nr:(w.nr||'')+'b',pinId:''});await gbSave(g);return gbDraw()}
+    if(a==='del'){if(!await ask({title:'Fjarlægja glugga?',text:`${w.nr||''} ${w.heiti||''}`,ok:'Fjarlægja',danger:true}))return;g.windows.splice(i,1);await gbSave(g);return gbDraw()}}
+}));
+document.addEventListener('input',e=>{const t=e.target;if(!gbCur||!t.closest||!t.closest('#gbov'))return;
+  if(t.dataset.gbf){gbCur[t.dataset.gbf]=t.value;gbSaveSoon();if(t.dataset.gbf==='efni')gbDraw();return}
+  const f=t.dataset.gbwF;if(f){const w=gbCur.windows[+t.dataset.i];if(!w)return;w[f]=f==='qty'?(parseInt(t.value)||1):t.value;gbSaveSoon();if(f==='efni'){}}});
+document.addEventListener('change',e=>{const t=e.target;if(gbCur&&t.closest&&t.closest('#gbov')&&(t.dataset.gbf==='efni'||t.dataset.gbwF==='efni')){gbSaveSoon();gbDraw()}});
 
 /* ---------------- verkbeiðnir: áður en verk verður að verkefni ---------------- */
 const BDS={ny:['Ný','#2563eb'],svarad:['Beiðni svarað','#0891b2'],tilbod:['Tilboð sent','#d97706'],samthykkt:['Samþykkt','#16a34a'],hafnad:['Hafnað','#9ca3af']};
