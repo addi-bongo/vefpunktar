@@ -1780,17 +1780,17 @@ async function gbRender(cv,w,maxW,maxH){
 /* ----- yfirlag / ritill ----- */
 function gbOv(){let o=$('#gbov');if(!o){o=document.createElement('div');o.id='gbov';document.body.appendChild(o)}o.classList.add('open');return o}
 function gbClose(){const o=$('#gbov');if(o)o.classList.remove('open');if(gbCur){clearTimeout(gbT);gbSave(gbCur).catch(()=>{})}gbCur=null;if(view==='folder')renderFolder(false)}
-async function gbOpen(id){await gbLoad();const g=gbD.items[id];if(!g)return toast('Beiðnin fannst ekki');gbCur=JSON.parse(JSON.stringify(g));gbDraw();if(gbCur.status==='sent')gbCheck(true)}
+async function gbOpen(id){await gbLoad();const g=gbD.items[id];if(!g)return toast('Beiðnin fannst ekki');gbCur=JSON.parse(JSON.stringify(g));gbDraw()}
 function gbDraw(){
   const g=gbCur,o=gbOv(),[sl,sc]=GB_ST[g.status||'ekki'];
-  o.innerHTML=`<div class="gbhd"><button class="x" data-gb="close">✕</button><div style="flex:1;min-width:0"><b style="font-size:17px">🪟 ${esc(g.nr)}</b><small style="display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.folderName||'')} · ${(g.windows||[]).length} gluggar · ${gbQty(g)} stk</small></div><span class="stl" style="background:${sc};color:#fff">${sl}</span></div>
+  o.innerHTML=`<div class="gbhd"><button class="x" data-gb="close">✕</button><div style="flex:1;min-width:0"><b style="font-size:17px">🪟 ${esc(g.nr)}</b><small style="display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(g.folderName||'')} · ${(g.windows||[]).length} gluggar · ${gbQty(g)} stk</small></div><span class="stl" data-gb="status" title="Breyta stöðu" style="background:${sc};color:#fff;cursor:pointer">${sl} ▾</span></div>
   <div class="gbbody"><div class="gbtop">
     <label class="fl" style="margin:0">Efni (fyrir alla beiðnina)<select data-gbf="efni">${Object.entries(GB_EFNI).map(([k,l])=>`<option value="${k}"${(g.efni||'timbur')===k?' selected':''}>${l}</option>`).join('')}</select></label>
     <label class="fl" style="margin:0;flex:2">Athugasemd til framleiðanda<input data-gbf="note" value="${esc(g.note||'')}" placeholder="t.d. litur RAL 9010, gler 3-falt, afhending í mars"></label></div>
     <div class="gbacts"><button class="btn" data-gb="add">＋ Gluggi úr teikningu</button><button class="btn ghost" data-gb="pins">📥 Úr punktum á teikningum</button><button class="btn ghost" data-gb="xlsx">⬇ Excel</button><button class="btn ghost" data-gb="pdf">⬇ PDF</button></div>
     <datalist id="gbtypes">${GB_TYPES.map(t=>`<option value="${esc(t)}">`).join('')}</datalist><div id="gbwins">${(g.windows||[]).map((w,i)=>gbWinHTML(g,w,i)).join('')||'<div class="empty"><b>Enginn gluggi enn</b>Bættu við glugga úr teikningu – dragðu ramma utan um gluggann – eða sæktu þá úr gluggapunktum sem þegar eru á teikningunum.</div>'}</div>
     ${gbSvarHTML(g)}
-    <div class="gbsend"><button class="btn" data-gb="send" style="flex:1">📤 ${g.status==='ekki'?'Senda á gluggaframleiðanda':'Senda aftur á gluggaframleiðanda'}</button>${g.status!=='ekki'?'<button class="btn ghost" data-gb="check">🔄 Athuga svar</button>':''}<button class="btn danger" data-gb="del">Eyða</button></div>
+    <div class="gbsend"><button class="btn" data-gb="send" style="flex:1">📤 ${g.status==='ekki'?'Senda á gluggaframleiðanda':'Senda aftur á gluggaframleiðanda'}</button><button class="btn ghost" data-gb="svar">📎 Skrá svar</button><button class="btn danger" data-gb="del">Eyða</button></div>
     <div class="dmut" style="font-size:12px;margin-top:6px">${esc(GB_TO.name)} (${esc(GB_TO.email)})${g.sentAt?' · sent '+fmt(g.sentAt)+(g.sentBy?' af '+esc(g.sentBy):''):''}</div></div>`;
   (g.windows||[]).forEach((w,i)=>{const cv=o.querySelector(`canvas[data-gbcv="${i}"]`);if(cv)gbRender(cv,w,Math.min(260,innerWidth-60),220).catch(e=>console.warn(e))});
 }
@@ -1906,17 +1906,23 @@ const gb64=blob=>new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=
 async function gbSend(){
   const g=gbCur;if(!(g.windows||[]).length)return toast('Bættu við að minnsta kosti einum glugga');
   const miss=g.windows.filter(w=>!w.b||!w.h).length;
-  if(!await ask({title:'Senda á gluggaframleiðanda?',text:`${g.nr}: ${g.windows.length} gluggar (${gbQty(g)} stk) fara í tölvupósti á ${GB_TO.name} (${GB_TO.email}) með Excel- og PDF-skjali og tengli á svarsíðu.${miss?` ATH: ${miss} gluggar eru án breiddar eða hæðar.`:''}`,ok:'📤 Senda'}))return;
+  if(!await ask({title:'Senda á gluggaframleiðanda?',text:`Excel- og PDF-skjal fyrir ${g.nr} sækjast í tölvuna og nýr tölvupóstur til ${GB_TO.name} (${GB_TO.email}) opnast með gluggalistanum. Hengdu skjölin tvö við póstinn og sendu.${miss?` ATH: ${miss} gluggar eru án breiddar eða hæðar.`:''}`,ok:'📤 Halda áfram'}))return;
   toast('Bý til Excel og PDF…',60000);const xl=gbXlsx(g),pdf=await gbPdf(g);
-  toast('Vista í SharePoint…',60000);await gbStoreSp(g,xl,pdf);
-  toast('Sendi skjölin…',60000);
-  const u1=await gbApi({action:'upload',fileName:`Gluggabeidni-${g.nr}.xlsx`,mimeType:xl.type,data:await gb64(xl)}),u2=await gbApi({action:'upload',fileName:`Gluggabeidni-${g.nr}.pdf`,mimeType:'application/pdf',data:await gb64(pdf)});
-  const txt=g.windows.map(w=>`${w.nr||''}${w.heiti?' – '+w.heiti:''}: ${gbEfni(g,w)}${w.type?', '+w.type:''}, ${w.b||'?'}×${w.h||'?'} mm, ${+w.qty||1} stk${(w.fog||[]).length?', opnanleg fög '+gbFogTxt(w):''}${w.note?' ('+w.note+')':''}`).join('\n');
-  await gbApi({action:'send',fields:{verknumer:g.nr,verkefni:g.folderName||'',fjoldi:String(gbQty(g)),gluggalisti:txt,excel:u1.url,pdf:u2.url,athugasemd:g.note||''}});
-  Object.assign(g,{status:'sent',sentAt:Date.now(),sentBy:me.name||me.email,excelUrl:u1.url,pdfUrl:u2.url});await gbSave(g);gbDraw();toast('Gluggabeiðni '+g.nr+' send á '+GB_TO.name,5000)}
-async function gbCheck(quiet){const g=gbCur;if(!g)return;try{const j=await gbApi({action:'svor',nr:[g.nr]});const S=(j.items||[]).filter(s=>s.nr===g.nr);
-  if(!S.length){if(!quiet)toast('Ekkert svar komið enn');return}if(!gbCur||gbCur.id!==g.id)return;const n=S.length>(g.svar||[]).length;g.svar=S;g.status='svarad';await gbSave(g);gbDraw();if(n)toast('Svar komið frá gluggaframleiðanda',5000)}
-  catch(e){if(!quiet)toast(e.message,6000)}}
+  gbDl(xl,`Gluggabeiðni ${g.nr}.xlsx`);setTimeout(()=>gbDl(pdf,`Gluggabeiðni ${g.nr}.pdf`),500);
+  gbStoreSp(g,xl,pdf);
+  let txt=g.windows.map(w=>`${w.nr||''}${w.heiti?' – '+w.heiti:''}: ${gbEfni(g,w)}${w.type?', '+w.type:''}, ${w.b||'?'}×${w.h||'?'} mm, ${+w.qty||1} stk${(w.fog||[]).length?', opnanleg fög '+gbFogTxt(w):''}${w.note?' ('+w.note+')':''}`).join('\n');
+  if(txt.length>1200)txt=txt.slice(0,1200).replace(/\n[^\n]*$/,'')+'\n… (sjá Excel-skjal)';
+  const sub=`Gluggabeiðni ${g.nr}${g.folderName?' – '+g.folderName:''}`;
+  const body=`Sæl,\n\nMeðfylgjandi er gluggabeiðni ${g.nr}${g.folderName?' – '+g.folderName:''}: ${g.windows.length} gluggar, ${gbQty(g)} stk, efni ${GB_EFNI[g.efni||'timbur']}.\n\n${txt}${g.note?'\n\nAthugasemd: '+g.note:''}\n\nExcel- og PDF-skjal fylgja með.\n\nKveðja,\n${me.name||''}\nArmaþing ehf`;
+  setTimeout(()=>{const a=document.createElement('a');a.href=`mailto:${GB_TO.email}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}`;document.body.appendChild(a);a.click();a.remove()},1200);
+  Object.assign(g,{status:'sent',sentAt:Date.now(),sentBy:me.name||me.email});await gbSave(g);gbDraw();toast('Skjölin sótt – hengdu þau við póstinn til '+GB_TO.name,8000)}
+async function gbSvarAdd(){const g=gbCur;if(!g)return;
+  const files=await new Promise(res=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=()=>res([...i.files]);i.addEventListener('cancel',()=>res([]));i.click()});if(!files.length)return;
+  const r=await ask({title:'Svar frá gluggaframleiðanda',text:`${files.length} skjöl verða vistuð með ${g.nr} í möppunni „Gluggabeiðnir“.`,fields:[{label:'Athugasemd (t.d. verð, afhendingartími)',value:''}],ok:'Vista svar'});if(!r)return;
+  toast('Vista svar…',60000);const dir=await ensureDir(g.folderId,'Gluggabeiðnir'),out=[];
+  for(const f of files){const it=await uploadFile(dir.id,`Svar ${g.nr} - ${f.name}`,f);if(it&&it.webUrl)out.push({url:it.webUrl,name:f.name})}
+  g.svar=[...(g.svar||[]),{at:Date.now(),athugasemdir:r[0]||'',excel:[],teikningar:out}];g.status='svarad';await gbSave(g);gbDraw();toast('Svar vistað')}
+function gbStatus(){const g=gbCur;if(!g)return;actions(Object.entries(GB_ST).map(([k,[l]])=>({label:(g.status===k?'✓ ':'')+l,fn:async()=>{g.status=k;if(k==='sent'&&!g.sentAt){g.sentAt=Date.now();g.sentBy=me.name||me.email}await gbSave(g);gbDraw()}})))}
 /* ----- atburðir ----- */
 document.addEventListener('click',safe(async e=>{const t=e.target;let el;
   if(el=t.closest('[data-gbnew]'))return gbNew(el.dataset.gbnew);
@@ -1926,7 +1932,7 @@ document.addEventListener('click',safe(async e=>{const t=e.target;let el;
     if(a==='close')return gbClose();if(a==='add')return gbAdd();if(a==='pins')return gbFromPins();
     if(a==='xlsx')return gbDl(gbXlsx(g),`Gluggabeiðni ${g.nr}.xlsx`);
     if(a==='pdf'){toast('Bý til PDF…',30000);const b=await gbPdf(g);toast('PDF tilbúið');return gbDl(b,`Gluggabeiðni ${g.nr}.pdf`)}
-    if(a==='send')return gbSend();if(a==='check')return gbCheck(false);
+    if(a==='send')return gbSend();if(a==='svar')return gbSvarAdd();if(a==='status')return gbStatus();
     if(a==='del'){if(!await ask({title:'Eyða gluggabeiðni?',text:`${g.nr} verður eytt.${g.status!=='ekki'?' Hún hefur þegar verið send.':''}`,ok:'Eyða',danger:true}))return;g.deleted=true;await gbSave(g);gbCur=null;return gbClose()}}
   if(el=t.closest('[data-gbw]')){const a=el.dataset.gbw,i=+el.dataset.i,g=gbCur,w=g.windows[i];if(!w)return;
     if(a==='fog')return gbFogEdit(i);
